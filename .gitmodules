@@ -1,0 +1,9 @@
+[submodule "vendor/lean-sphincs"]
+	path = vendor/lean-sphincs
+	url = https://github.com/ethereum/lean-sphincs.git
+[submodule "vendor/verity"]
+	path = vendor/verity
+	url = https://github.com/lfglabs-dev/verity.git
+[submodule "vendor/evmyul"]
+	path = vendor/evmyul
+	url = https://github.com/lfglabs-dev/EVMYulLean.git

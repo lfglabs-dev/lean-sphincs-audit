@@ -1,0 +1,3 @@
+.lake/
+.solc-cache/
+__pycache__/
