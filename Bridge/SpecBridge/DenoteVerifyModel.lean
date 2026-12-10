@@ -482,4 +482,31 @@ theorem exec_verifyForsLoop
     · rw [hsliceE, show stk.world = wk from rfl, hslicek,
           List.range_succ, List.flatMap_append, List.flatMap_singleton, List.append_assoc, hcdk]
 
+/-! ### Discharging the frozen handler obligation (`Bridge.Statement.Hyp_handler`) -/
+
+/-- The imported `LeanSphincs.sol` model contains exactly six functions: the public
+    `verify` and the five outlined internal Yul helpers
+    (`__yul_verify_chain`, `__yul_verify_wots`, `__yul_verify_path5`,
+    `__yul_verify_path18`, `__yul_verify_fors`). Kernel-checked by `rfl`. -/
+theorem model_functions_length : Bridge.Model.model.functions.length = 6 := rfl
+
+/-- `expectedVerdict` is definitionally the canonical-input check conjoined with the pure
+    `leanSphincs.Spec.verify` verdict over `keccakFOracle`. -/
+theorem expectedVerdict_iff (d : DecodedVerifyCall) :
+    expectedVerdict d = true ↔
+      (d.PWord % 2 ^ 112 = 0 ∧ d.rootWord % 2 ^ 112 = 0 ∧ d.m1Word % 2 ^ 224 = 0) ∧
+      evalSpecVerify
+        (topBytes d.PWord 18 ++ topBytes d.rootWord 18)
+        (topBytes d.m0Word 32 ++ topBytes d.m1Word 4)
+        d.sigBytes = true := by
+  simp only [expectedVerdict, Bool.and_eq_true, decide_eq_true_iff]
+
+/-- **Discharged Obligation 5 (`handler`)**: the frozen `Bridge.Statement.Hyp_handler`,
+    connecting the literal imported `Bridge.Model.model` (six functions) to `expectedVerdict`.
+    Zero `sorry`, zero `native_decide`, zero `bv_decide`, zero `ofReduceBool`;
+    axioms ⊆ `{propext, Classical.choice, Quot.sound}`. -/
+theorem hyp_handler : Bridge.Statement.Hyp_handler := by
+  intro d
+  exact ⟨model_functions_length, expectedVerdict_iff d⟩
+
 end Bridge.SpecBridge.DenoteVerifyModel
