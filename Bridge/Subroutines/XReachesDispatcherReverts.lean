@@ -56,7 +56,71 @@ theorem X_short_abi_reverts
     ∃ g : UInt256,
       X (fuel + 34) validJumps s0 = .ok (.revert g .empty) ∧
       g.toNat = s0.gasAvailable.toNat - 122 := by
-  sorry
+  obtain ⟨s5, hpre, henv5, hacc5, hlog5, hpc5, hst5, haw5, hg5⟩ :=
+    X_dispatcher_prefix_to_0x0029 (validJumps := validJumps) (fuel := fuel + 12)
+      hcode hpc hstack haw (by omega) (by omega) hSel hjd11 hjd24 (by omega)
+  have hcode5 : s5.executionEnv.code = dispCode := by rw [henv5]; exact hcode
+  have hst5' : s5.stack = [⟨0x00a6⟩, ⟨0⟩] := by rw [hst5, hval]
+  have hji3 := xStepAt_JUMPI_false (validJumps := validJumps) (fuel := fuel + 11) (pre := s5)
+    (decodeAt_of_code_pc (s := s5) hcode5 hpc5 dec_0x0029) hst5' (by simp) (by omega)
+  set s6 := (stepPre 10 s5).replaceStackAndIncrPC []
+  have hg6 : s6.gasAvailable.toNat = s0.gasAvailable.toNat - 89 := by
+    have := uint256_sub_toNat s5.gasAvailable 10 (by omega)
+    change (s5.gasAvailable - UInt256.ofNat 10).toNat = _
+    omega
+  have hpc6 : s6.pc.toNat = 0x002a := by
+    simp [s6, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC, hpc5]; decide
+  have haw6 : s6.activeWords.toNat = 3 := by
+    simp [s6, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC, haw5]
+  have hst6 : s6.stack = [] := by
+    simp [s6, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC]
+  have hsz5_ge : 4 ≤ s5.executionEnv.calldata.size := by rw [henv5]; exact hsz4
+  have hsz5_lt164 : s5.executionEnv.calldata.size < 164 := by rw [henv5]; exact hszLt164
+  have hslt1 : UInt256.slt (UInt256.ofNat s5.executionEnv.calldata.size +
+      ⟨0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc⟩) ⟨0xa0⟩ = ⟨1⟩ := by
+    rw [uint256_add_neg4 s5.executionEnv.calldata.size (by omega) (by omega)]
+    have h := uint256_slt_ofNat_small (s5.executionEnv.calldata.size - 4) 0xa0 (by omega) (by omega)
+    rw [ite_eq_left (by omega)] at h
+    exact h
+  have hrun2a : execSymOps s6.executionEnv
+      { stack := s6.stack, mem := s6.memory, aw := s6.activeWords.toNat, pc := s6.pc.toNat, gas := 0 }
+      bb002a = some
+      { stack := [⟨0x00a6⟩, ⟨1⟩], mem := s6.memory, aw := 3, pc := 0x0053, gas := 17 } := by
+    rw [hst6, hpc6, haw6]
+    simp only [bb002a, execSymOps, SymOp.step, SymOp.pcDelta, List.length_nil, List.length_cons,
+      Nat.zero_add, Nat.reduceAdd, Nat.reduceLT, Nat.reduceLeDiff, ite_true]
+    change some ({ stack := [⟨0x00a6⟩, UInt256.slt (UInt256.ofNat s5.executionEnv.calldata.size +
+      ⟨0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc⟩) ⟨0xa0⟩], mem := s6.memory, aw := 3, pc := 0x0053, gas := 17 } : SymState) = _
+    rw [hslt1]
+  have hreach2a := XReaches_of_execSymOps (validJumps := validJumps) (fuel := fuel + 5)
+    (by change checkCode s5.executionEnv.code s6.pc.toNat bb002a = true
+        rw [hcode5, hpc6]; exact check_bb002a)
+    hrun2a (by dsimp; omega) (by dsimp; omega) (by dsimp; omega)
+  set s7 : EVM.State :=
+    { s6 with
+      stack := [⟨0x00a6⟩, ⟨1⟩], memory := s6.memory, activeWords := UInt256.ofNat 3,
+      pc := UInt256.ofNat 0x0053, gasAvailable := s6.gasAvailable - UInt256.ofNat 17,
+      execLength := s6.execLength + 6 }
+  have hg7 : s7.gasAvailable.toNat = s0.gasAvailable.toNat - 106 := by
+    have := uint256_sub_toNat s6.gasAvailable 17 (by omega)
+    change (s6.gasAvailable - UInt256.ofNat 17).toNat = _
+    omega
+  have hji4 := xStepAt_JUMPI_true (validJumps := validJumps) (fuel := fuel + 4) (pre := s7)
+    (decodeAt_of_code_pc (s := s7) hcode5 rfl dec_0x0053) rfl (by decide) hjda6 (by simp) (by omega)
+  set s8 := { stepPre 10 s7 with pc := ⟨0x00a6⟩, stack := [] }
+  have hg8 : s8.gasAvailable.toNat = s0.gasAvailable.toNat - 116 := by
+    have := uint256_sub_toNat s7.gasAvailable 10 (by omega)
+    change (s7.gasAvailable - UInt256.ofNat 10).toNat = _
+    omega
+  obtain ⟨g, hgX, hgVal⟩ := X_revert_sink_0x00a6 (validJumps := validJumps) (fuel := fuel) (s := s8)
+    hcode5 rfl (by omega) (by simp [s8])
+  have hfull : XReaches validJumps (fuel + 34) s0 (fuel + 5) s8 :=
+    XReaches.trans hpre <|
+    XReaches.trans (XReaches.of_stepAt hji3) <|
+    XReaches.trans (by simpa [bb002a, s7] using hreach2a) <|
+    XReaches.of_stepAt hji4
+  rw [hfull.X_eq]
+  exact ⟨g, hgX, by omega⟩
 
 /-- Helper: reach `0x0054` (after `weiValue = 0` and `calldatasize ≥ 164`) in `116` gas. -/
 theorem X_dispatcher_to_0x0054
