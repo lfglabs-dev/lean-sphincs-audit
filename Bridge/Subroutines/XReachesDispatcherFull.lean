@@ -36,17 +36,17 @@ private theorem dec_0x000d : decode code ⟨0x000d⟩ = some (.JUMPI, none) := b
   rw [decode_code_disp (by decide)]; decide
 private theorem dec_0x0020 : decode code ⟨0x0020⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x0029 : decode code ⟨0x0029⟩ = some (.JUMPI, none) := by
+theorem dec_0x0029 : decode code ⟨0x0029⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x0053 : decode code ⟨0x0053⟩ = some (.JUMPI, none) := by
+theorem dec_0x0053 : decode code ⟨0x0053⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x0071 : decode code ⟨0x0071⟩ = some (.JUMPI, none) := by
+theorem dec_0x0071 : decode code ⟨0x0071⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x007c : decode code ⟨0x007c⟩ = some (.JUMPI, none) := by
+theorem dec_0x007c : decode code ⟨0x007c⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x0091 : decode code ⟨0x0091⟩ = some (.JUMPI, none) := by
+theorem dec_0x0091 : decode code ⟨0x0091⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
-private theorem dec_0x009d : decode code ⟨0x009d⟩ = some (.JUMPI, none) := by
+theorem dec_0x009d : decode code ⟨0x009d⟩ = some (.JUMPI, none) := by
   rw [decode_code_disp (by decide)]; decide
 private theorem dec_0x00a5 : decode code ⟨0x00a5⟩ = some (.JUMP, none) := by
   rw [decode_code_disp (by decide)]; decide
