@@ -149,7 +149,7 @@ def Hyp_dispatcher : Prop :=
     match s0.executionEnv.weiValue == ⟨0⟩, decodeVerifyCalldata s0.executionEnv.calldata with
     | true, some d =>
         ∃ (sMid : EVM.State) (fuel0 : Nat),
-          (∀ (fuelRem : Nat), XReaches deployedValidJumps (fuelRem + fuel0) s0 fuelRem sMid) ∧
+          (∀ (fuelRem : Nat), XReaches deployedValidJumps (fuelRem + 1 + fuel0) s0 (fuelRem + 1) sMid) ∧
           sMid.executionEnv = s0.executionEnv ∧
           sMid.accountMap = s0.accountMap ∧
           sMid.substate.logSeries = s0.substate.logSeries ∧
@@ -224,7 +224,7 @@ def Hyp_subroutines : Prop :=
   ∀ (sMid : EVM.State) (d : DecodedVerifyCall),
     IsFunVerifyEntry sMid d →
     ∃ (fuel : Nat) (sEnd : EVM.State),
-      EVM.X fuel deployedValidJumps sMid =
+      EVM.X (fuel + 1) deployedValidJumps sMid =
         .ok (.success sEnd (abiEncodeBool (expectedVerdict d))) ∧
       sEnd.accountMap = sMid.accountMap ∧
       sEnd.substate.logSeries = sMid.substate.logSeries
@@ -296,8 +296,8 @@ theorem leanSphincs_deployed_bytecode_correct
           obtain ⟨sMid, fuel0, hReach, _, haccMid, hlogMid, hEntry, hgMid⟩ := hdisp
           obtain ⟨fuelSub, sEnd, hXSub, haccSub, hlogSub⟩ :=
             h_subroutines h_fors h_path h_wots h_handler sMid d hEntry
-          have hGasSub := h_gas sMid sEnd d fuelSub (abiEncodeBool (expectedVerdict d)) hEntry hXSub
-          refine ⟨fuelSub + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid, ?_⟩
+          have hGasSub := h_gas sMid sEnd d (fuelSub + 1) (abiEncodeBool (expectedVerdict d)) hEntry hXSub
+          refine ⟨fuelSub + 1 + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid, ?_⟩
           · rw [(hReach fuelSub).X_eq]; exact hXSub
           · unfold cancunGasCeiling dispatcherValidGas at *
             omega
