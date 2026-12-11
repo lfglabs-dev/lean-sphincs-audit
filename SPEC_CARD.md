@@ -39,3 +39,16 @@ Universal over all `s0 : EvmYul.EVM.State` with `code = Bridge.Artifact.deployed
   - `calldata.size ≥ 2^63` (EVM gas/memory impossible in practice; Solidity `SLT` signed bound).
   - Cryptographic collision/preimage hardness of Keccak-256 (proven in `ethereum/lean-sphincs` QROM reductions, orthogonal to EVM verifier equivalence).
   - EVM transaction-level intrinsic gas (`21,000 + calldata gas`); the `84,000` bound covers Cancun execution gas inside `EvmYul.EVM.X`.
+
+## 4. Autonomous v3 audit (`statement_v3_audited`, mission `4def7714`)
+
+**Counterexample (kernel-relevant, not a gas/functional weakening).** `EvmYul.MachineState.keccak256` hashes `memory.readWithPadding`, which ignores `activeWords`. `lookupMemory` does consult `activeWords` (`addr ≥ activeWords * 32 → 0`), so `MLOAD` is clean and `KECCAK256` is not. `ByteArray.write` (hence `MSTORE` and `CALLDATACOPY`) splices only the written span (`write_eq_of_fits` keeps `dest[0, destAddr)` and `dest[destAddr+len, size)`). The dispatcher’s only store is `MSTORE(0x40, 0x80)` (`XReachesDispatcherFull`: `(⟨0x80⟩).toByteArray.write 0 s0.memory (⟨0x40⟩).toNat 32`), so unconstrained `s0.memory` leaves dirty `[0x00, 0x40)` bytes that survive into `fun_verify`. The Yul body hashes that prefix:
+
+- `mstore(0x28, calldataload p); keccak256(0, 0x3a)` reads `[0x00, 0x28)`;
+- `mstore(8, …); keccak256(0, 0x4c)` reads `[0x00, 0x08)` and `[0x28, 0x4c)`.
+
+`Hyp_subroutines` / `Hyp_gas` quantify over every `IsFunVerifyEntry`. The previous `IsFunVerifyEntry` fixed `activeWords = 3` and not `memory`, so both were false of the real bytecode: two states with the same stack, gas and calldata but different `memory[0]` take different `KECCAK256` branches and can spend different gas, and neither residual equals `expectedVerdict`.
+
+**Repair (precondition only; no functional or gas conclusion weakened).** The exact minimal top-level precondition is `s0.memory = ByteArray.empty`, added to `Hyp_dispatcher` and to `leanSphincs_deployed_bytecode_correct`. With it the reached `sMid` has `memory = dispatcherMemory` (`[0x00, 0x40) = 0`, word `0x40 = 0x80`). `IsFunVerifyEntry` requires that image (`scratchPrefixZero`, `freeMemWord`, stack height `< 1024`). `Hyp_fors` / `Hyp_path` / `Hyp_wots` are the composable `IsInternalEntry` / `IsInternalReturn` frame (return pc on a stack of height `< 1024`, `activeWords ≥ 3`, free-memory word, zero scratch prefix, one returned word, gas delta ≤ the frame budget). Success still preserves `accountMap` and `substate` and spends `≤ 84,000`; the revert branch is unchanged. `Hyp_handler` is unchanged.
+
+**Subroutine leaves (`e0857f46`).** `Bridge/Subroutines/SubroutineContracts.lean` exports `X_fors_contract`, `X_path5_contract`, `X_path18_contract`, `X_chain_contract`, `X_wots_contract`. Only those five bodies are `sorry`.
