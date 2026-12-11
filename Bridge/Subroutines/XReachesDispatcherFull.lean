@@ -78,6 +78,7 @@ theorem X_dispatcher_prefix_to_0x0029
     (hpc : s0.pc = ⟨0⟩)
     (hstack : s0.stack = [])
     (haw : s0.activeWords = ⟨0⟩)
+    (hmem : s0.memory = ByteArray.empty)
     (hge4 : 4 ≤ s0.executionEnv.calldata.size)
     (hszLt : s0.executionEnv.calldata.size < 2 ^ 256)
     (hSel : UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ = ⟨0xf2fd7e98⟩)
@@ -88,10 +89,12 @@ theorem X_dispatcher_prefix_to_0x0029
       XReaches validJumps (fuel + 22) s0 (fuel + 1) s5 ∧
       s5.executionEnv = s0.executionEnv ∧
       s5.accountMap = s0.accountMap ∧
-      s5.substate.logSeries = s0.substate.logSeries ∧
+      s5.substate = s0.substate ∧
+      s5.returnData = s0.returnData ∧
       s5.pc = ⟨0x0029⟩ ∧
       s5.stack = [⟨0x00a6⟩, s0.executionEnv.weiValue] ∧
       s5.activeWords = ⟨3⟩ ∧
+      s5.memory = Bridge.Statement.dispatcherMemory ∧
       s5.gasAvailable.toNat = s0.gasAvailable.toNat - 79 := by
   have hlt0 : UInt256.lt (UInt256.ofNat s0.executionEnv.calldata.size) ⟨0x04⟩ = ⟨0⟩ := by
     unfold UInt256.lt
@@ -185,15 +188,21 @@ theorem X_dispatcher_prefix_to_0x0029
       gasAvailable := s4.gasAvailable - UInt256.ofNat 6
       execLength := s4.execLength + 3 }
   have hg5 : s5.gasAvailable.toNat = s0.gasAvailable.toNat - 79 := by
-    have := uint256_sub_toNat s4.gasAvailable 6 (by omega)
-    change (s4.gasAvailable - UInt256.ofNat 6).toNat = _; omega
+    have h6 := uint256_sub_toNat s4.gasAvailable 6 (by rw [hg4]; omega)
+    change (s4.gasAvailable - UInt256.ofNat 6).toNat = _
+    rw [h6, hg4]; omega
   have hfull : XReaches validJumps (fuel + 22) s0 (fuel + 1) s5 :=
     XReaches.trans (by simpa [bb0000, s1] using hreach0) <|
     XReaches.trans (XReaches.of_stepAt hji1) <|
     XReaches.trans (by simpa [bb0011, s3] using hreach1) <|
     XReaches.trans (XReaches.of_stepAt hji2) <|
     (by simpa [bb0024, s5] using hreach2)
-  exact ⟨s5, hfull, rfl, rfl, rfl, rfl, rfl, rfl, hg5⟩
+  have hmem5 : s5.memory = Bridge.Statement.dispatcherMemory := by
+    change s5.memory = (⟨0x80⟩ : UInt256).toByteArray.write 0 ByteArray.empty (⟨0x40⟩ : UInt256).toNat 32
+    simp [s5, s4, s3, s2, s1, stepPre, hmem]
+  have hsub5 : s5.substate = s0.substate := by simp [s5, s4, s3, s2, s1, stepPre]
+  have hret5 : s5.returnData = s0.returnData := by simp [s5, s4, s3, s2, s1, stepPre]
+  exact ⟨s5, hfull, rfl, rfl, hsub5, hret5, rfl, rfl, rfl, hmem5, hg5⟩
 
 /-- **Nonzero `weiValue` Revert Theorem**:
     For ANY `calldata` with `4 ≤ calldata.size < 2^256`, selector `= 0xf2fd7e98`, and `weiValue ≠ 0`,
@@ -204,6 +213,7 @@ theorem X_nonzero_weiValue_reverts
     (hpc : s0.pc = ⟨0⟩)
     (hstack : s0.stack = [])
     (haw : s0.activeWords = ⟨0⟩)
+    (hmem : s0.memory = ByteArray.empty)
     (hge4 : 4 ≤ s0.executionEnv.calldata.size)
     (hszLt : s0.executionEnv.calldata.size < 2 ^ 256)
     (hSel : UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ = ⟨0xf2fd7e98⟩)
@@ -215,9 +225,9 @@ theorem X_nonzero_weiValue_reverts
     ∃ g : UInt256,
       X (fuel + 27) validJumps s0 = .ok (.revert g .empty) ∧
       g.toNat = s0.gasAvailable.toNat - 95 := by
-  obtain ⟨s5, hpre, henv, _, _, hpc5, hst5, _, hg5⟩ :=
+  obtain ⟨s5, hpre, henv, _, _, _, hpc5, hst5, _, _, hg5⟩ :=
     X_dispatcher_prefix_to_0x0029 (validJumps := validJumps) (fuel := fuel + 5)
-      hcode hpc hstack haw hge4 hszLt hSel hjd11 hjd24 (by omega)
+      hcode hpc hstack haw hmem hge4 hszLt hSel hjd11 hjd24 (by omega)
   have hcode5 : s5.executionEnv.code = code := by rw [henv]; exact hcode
   have hji3 := xStepAt_JUMPI_true (validJumps := validJumps) (fuel := fuel + 4) (pre := s5)
     (decodeAt_of_code_pc (s := s5) hcode5 hpc5 dec_0x0029) hst5
@@ -308,7 +318,9 @@ theorem X_dispatcher_mid_0x0029_to_0x007d
       XReaches validJumps (fuel + 32) s5 (fuel + 1) s12 ∧
       s12.executionEnv = s5.executionEnv ∧
       s12.accountMap = s5.accountMap ∧
-      s12.substate.logSeries = s5.substate.logSeries ∧
+      s12.substate = s5.substate ∧
+      s12.returnData = s5.returnData ∧
+      s12.memory = s5.memory ∧
       s12.pc = ⟨0x007d⟩ ∧
       s12.stack = [uInt256OfByteArray (s5.executionEnv.calldata.readBytes 0x24 32),
                    uInt256OfByteArray (s5.executionEnv.calldata.readBytes 0x44 32),
@@ -467,7 +479,9 @@ theorem X_dispatcher_mid_0x0029_to_0x007d
     XReaches.trans (XReaches.of_stepAt hji5) <|
     XReaches.trans (by simpa [bb0072, s11] using hreach72) <|
     XReaches.of_stepAt hji6
-  exact ⟨s12, hfull, rfl, rfl, rfl, hpc12, rfl, rfl, hg12⟩
+  have hframe12 : s12.substate = s5.substate ∧ s12.returnData = s5.returnData ∧ s12.memory = s5.memory := by
+    simp [s12, s11, s10, s9, s8, s7, s6, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC]
+  exact ⟨s12, hfull, rfl, rfl, hframe12.1, hframe12.2.1, hframe12.2.2, hpc12, rfl, rfl, hg12⟩
 
 /-- Tail-dispatcher (`0x007d` -> `0x28db`): loads `sigLen`, validates `sigLen ≤ 2^64 - 1`
     and `relOff + 36 + sigLen ≤ calldatasize`, and jumps to `fun_verify` (`0x28db`). -/
@@ -495,7 +509,9 @@ theorem X_dispatcher_tail_0x007d_to_0x28db
       XReaches validJumps (fuel + 25) s12 (fuel + 1) sEnd ∧
       sEnd.executionEnv = s12.executionEnv ∧
       sEnd.accountMap = s12.accountMap ∧
-      sEnd.substate.logSeries = s12.substate.logSeries ∧
+      sEnd.substate = s12.substate ∧
+      sEnd.returnData = s12.returnData ∧
+      sEnd.memory = s12.memory ∧
       sEnd.pc = ⟨0x28db⟩ ∧
       sEnd.stack = [uInt256OfByteArray (s12.executionEnv.calldata.readBytes 0x04 32),
                     uInt256OfByteArray (s12.executionEnv.calldata.readBytes 0x24 32),
@@ -643,7 +659,9 @@ theorem X_dispatcher_tail_0x007d_to_0x28db
       uInt256OfByteArray (s12.executionEnv.calldata.readBytes (relOff + ⟨4⟩).toNat 32)] := by
     change [pWord, rootWord, m0Word, m1Word, (⟨0x24⟩ : UInt256) + relOff, sigLen] = _
     rw [hsigLenEq]
-  exact ⟨sEnd, hfull, rfl, rfl, rfl, rfl, hstEnd, rfl, hgEnd⟩
+  have hframeEnd : sEnd.substate = s12.substate ∧ sEnd.returnData = s12.returnData ∧ sEnd.memory = s12.memory := by
+    simp [sEnd, s17, s16, s15, s14, s13, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC]
+  exact ⟨sEnd, hfull, rfl, rfl, hframeEnd.1, hframeEnd.2.1, hframeEnd.2.2, rfl, hstEnd, rfl, hgEnd⟩
 
 /-- **Valid ABI Calldata Reaches `fun_verify` (`0x28db`)**:
     Composes prefix (`79` gas), mid (`119` gas), and tail (`90` gas) for exact total `288` gas. -/
@@ -653,6 +671,7 @@ theorem X_valid_abi_reaches_fun_verify
     (hpc : s0.pc = ⟨0⟩)
     (hstack : s0.stack = [])
     (haw : s0.activeWords = ⟨0⟩)
+    (hmem : s0.memory = ByteArray.empty)
     (hval : s0.executionEnv.weiValue = ⟨0⟩)
     (hszGe : 164 ≤ s0.executionEnv.calldata.size)
     (hszLt : s0.executionEnv.calldata.size < 2 ^ 63)
@@ -673,7 +692,8 @@ theorem X_valid_abi_reaches_fun_verify
       XReaches validJumps (fuel + 77) s0 (fuel + 1) sEnd ∧
       sEnd.executionEnv = s0.executionEnv ∧
       sEnd.accountMap = s0.accountMap ∧
-      sEnd.substate.logSeries = s0.substate.logSeries ∧
+      sEnd.substate = s0.substate ∧
+      sEnd.returnData = s0.returnData ∧
       sEnd.pc = ⟨0x28db⟩ ∧
       sEnd.stack = [uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x04 32),
                     uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x24 32),
@@ -683,16 +703,17 @@ theorem X_valid_abi_reaches_fun_verify
                     uInt256OfByteArray (s0.executionEnv.calldata.readBytes
                       ((uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x84 32) + ⟨4⟩).toNat) 32)] ∧
       sEnd.activeWords = ⟨3⟩ ∧
+      sEnd.memory = Bridge.Statement.dispatcherMemory ∧
       sEnd.gasAvailable.toNat = s0.gasAvailable.toNat - 288 := by
-  obtain ⟨s5, hpre, henv5, hacc5, hlog5, hpc5, hst5, haw5, hg5⟩ :=
+  obtain ⟨s5, hpre, henv5, hacc5, hsub5, hret5, hpc5, hst5, haw5, hmem5, hg5⟩ :=
     X_dispatcher_prefix_to_0x0029 (validJumps := validJumps) (fuel := fuel + 55)
-      hcode hpc hstack haw (by omega) (by omega) hSel hjd11 hjd24 (by omega)
-  obtain ⟨s12, hmid, henv12, hacc12, hlog12, hpc12, hst12, haw12, hg12⟩ :=
+      hcode hpc hstack haw hmem (by omega) (by omega) hSel hjd11 hjd24 (by omega)
+  obtain ⟨s12, hmid, henv12, hacc12, hsub12, hret12, hmem12, hpc12, hst12, haw12, hg12⟩ :=
     X_dispatcher_mid_0x0029_to_0x007d (validJumps := validJumps) (fuel := fuel + 24)
       (by rw [henv5]; exact hcode) hpc5 (by rw [henv5]; exact hst5) haw5
       (by rw [henv5]; exact hval) (by rw [henv5]; exact hszGe) (by rw [henv5]; exact hszLt)
       (by rw [henv5]; exact hRelBound) (by rw [henv5]; exact hRelFit) (by omega)
-  obtain ⟨sEnd, htail, henvE, haccE, hlogE, hpcE, hstE, hawE, hgE⟩ :=
+  obtain ⟨sEnd, htail, henvE, haccE, hsubE, hretE, hmemE, hpcE, hstE, hawE, hgE⟩ :=
     X_dispatcher_tail_0x007d_to_0x28db (validJumps := validJumps) (fuel := fuel)
       (by rw [henv12, henv5]; exact hcode) hpc12 (by rw [henv12]; exact hst12) haw12
       (by rw [henv12, henv5]; exact hszLt) (by rw [henv12, henv5]; exact hRelBound)
@@ -700,7 +721,9 @@ theorem X_valid_abi_reaches_fun_verify
       hjd28db (by omega)
   exact ⟨sEnd, XReaches.trans hpre (XReaches.trans hmid htail),
     henvE.trans (henv12.trans henv5), haccE.trans (hacc12.trans hacc5),
-    hlogE.trans (hlog12.trans hlog5), hpcE, by rw [henv12, henv5] at hstE; exact hstE, hawE, by omega⟩
+    hsubE.trans (hsub12.trans hsub5), hretE.trans (hret12.trans hret5),
+    hpcE, by rw [henv12, henv5] at hstE; exact hstE, hawE,
+    hmemE.trans (hmem12.trans hmem5), by omega⟩
 
 private theorem X_dispatcher_prefix_uniform
     {validJumps : Array UInt256} {s0 : EVM.State}
@@ -708,6 +731,7 @@ private theorem X_dispatcher_prefix_uniform
     (hpc : s0.pc = ⟨0⟩)
     (hstack : s0.stack = [])
     (haw : s0.activeWords = ⟨0⟩)
+    (hmem : s0.memory = ByteArray.empty)
     (hge4 : 4 ≤ s0.executionEnv.calldata.size)
     (hszLt : s0.executionEnv.calldata.size < 2 ^ 256)
     (hSel : UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ = ⟨0xf2fd7e98⟩)
@@ -718,10 +742,12 @@ private theorem X_dispatcher_prefix_uniform
       (∀ fuel : Nat, XReaches validJumps (fuel + 22) s0 (fuel + 1) s5) ∧
       s5.executionEnv = s0.executionEnv ∧
       s5.accountMap = s0.accountMap ∧
-      s5.substate.logSeries = s0.substate.logSeries ∧
+      s5.substate = s0.substate ∧
+      s5.returnData = s0.returnData ∧
       s5.pc = ⟨0x0029⟩ ∧
       s5.stack = [⟨0x00a6⟩, s0.executionEnv.weiValue] ∧
       s5.activeWords = ⟨3⟩ ∧
+      s5.memory = Bridge.Statement.dispatcherMemory ∧
       s5.gasAvailable.toNat = s0.gasAvailable.toNat - 79 := by
   have hlt0 : UInt256.lt (UInt256.ofNat s0.executionEnv.calldata.size) ⟨0x04⟩ = ⟨0⟩ := by
     unfold UInt256.lt
@@ -803,9 +829,15 @@ private theorem X_dispatcher_prefix_uniform
       gasAvailable := s4.gasAvailable - UInt256.ofNat 6
       execLength := s4.execLength + 3 }
   have hg5 : s5.gasAvailable.toNat = s0.gasAvailable.toNat - 79 := by
-    have := uint256_sub_toNat s4.gasAvailable 6 (by omega)
-    change (s4.gasAvailable - UInt256.ofNat 6).toNat = _; omega
-  refine ⟨s5, ?_, rfl, rfl, rfl, rfl, rfl, rfl, hg5⟩
+    have h6 := uint256_sub_toNat s4.gasAvailable 6 (by rw [hg4]; omega)
+    change (s4.gasAvailable - UInt256.ofNat 6).toNat = _
+    rw [h6, hg4]; omega
+  have hmem5 : s5.memory = Bridge.Statement.dispatcherMemory := by
+    change s5.memory = (⟨0x80⟩ : UInt256).toByteArray.write 0 ByteArray.empty (⟨0x40⟩ : UInt256).toNat 32
+    simp [s5, s4, s3, s2, s1, stepPre, hmem]
+  have hsub5 : s5.substate = s0.substate := by simp [s5, s4, s3, s2, s1, stepPre]
+  have hret5 : s5.returnData = s0.returnData := by simp [s5, s4, s3, s2, s1, stepPre]
+  refine ⟨s5, ?_, rfl, rfl, hsub5, hret5, rfl, rfl, rfl, hmem5, hg5⟩
   intro fuel
   have hreach0 := XReaches_of_execSymOps (validJumps := validJumps) (fuel := fuel + 13)
     (by simpa [hcode, hpc] using check_bb0000) hrun0 (by dsimp; omega) (by dsimp; omega) (by dsimp; omega)
@@ -844,7 +876,9 @@ private theorem X_dispatcher_mid_uniform
       (∀ fuel : Nat, XReaches validJumps (fuel + 32) s5 (fuel + 1) s12) ∧
       s12.executionEnv = s5.executionEnv ∧
       s12.accountMap = s5.accountMap ∧
-      s12.substate.logSeries = s5.substate.logSeries ∧
+      s12.substate = s5.substate ∧
+      s12.returnData = s5.returnData ∧
+      s12.memory = s5.memory ∧
       s12.pc = ⟨0x007d⟩ ∧
       s12.stack = [uInt256OfByteArray (s5.executionEnv.calldata.readBytes 0x24 32),
                    uInt256OfByteArray (s5.executionEnv.calldata.readBytes 0x44 32),
@@ -975,7 +1009,9 @@ private theorem X_dispatcher_mid_uniform
     change (s11.gasAvailable - UInt256.ofNat 10).toNat = _; omega
   have hpc12 : s12.pc = ⟨0x007d⟩ := by
     simp [s12, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC, s11]; decide
-  refine ⟨s12, ?_, rfl, rfl, rfl, hpc12, rfl, rfl, hg12⟩
+  have hframe12 : s12.substate = s5.substate ∧ s12.returnData = s5.returnData ∧ s12.memory = s5.memory := by
+    simp [s12, s11, s10, s9, s8, s7, s6, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC]
+  refine ⟨s12, ?_, rfl, rfl, hframe12.1, hframe12.2.1, hframe12.2.2, hpc12, rfl, rfl, hg12⟩
   intro fuel
   have hji3 := xStepAt_JUMPI_false (validJumps := validJumps) (fuel := fuel + 30) (pre := s5)
     (decodeAt_of_code_pc (s := s5) hcode hpc5 dec_0x0029) (by rw [hst5, hval]) (by simp) (by omega)
@@ -1032,7 +1068,9 @@ private theorem X_dispatcher_tail_uniform
       (∀ fuel : Nat, XReaches validJumps (fuel + 25) s12 (fuel + 1) sEnd) ∧
       sEnd.executionEnv = s12.executionEnv ∧
       sEnd.accountMap = s12.accountMap ∧
-      sEnd.substate.logSeries = s12.substate.logSeries ∧
+      sEnd.substate = s12.substate ∧
+      sEnd.returnData = s12.returnData ∧
+      sEnd.memory = s12.memory ∧
       sEnd.pc = ⟨0x28db⟩ ∧
       sEnd.stack = [uInt256OfByteArray (s12.executionEnv.calldata.readBytes 0x04 32),
                     uInt256OfByteArray (s12.executionEnv.calldata.readBytes 0x24 32),
@@ -1156,7 +1194,9 @@ private theorem X_dispatcher_tail_uniform
       uInt256OfByteArray (s12.executionEnv.calldata.readBytes (relOff + ⟨4⟩).toNat 32)] := by
     change [pWord, rootWord, m0Word, m1Word, (⟨0x24⟩ : UInt256) + relOff, sigLen] = _
     rw [hsigLenEq]
-  refine ⟨sEnd, ?_, rfl, rfl, rfl, rfl, hstEnd, rfl, hgEnd⟩
+  have hframeEnd : sEnd.substate = s12.substate ∧ sEnd.returnData = s12.returnData ∧ sEnd.memory = s12.memory := by
+    simp [sEnd, s17, s16, s15, s14, s13, stepPre, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC]
+  refine ⟨sEnd, ?_, rfl, rfl, hframeEnd.1, hframeEnd.2.1, hframeEnd.2.2, rfl, hstEnd, rfl, hgEnd⟩
   intro fuel
   have hreach7d := XReaches_of_execSymOps (validJumps := validJumps) (fuel := fuel + 15)
     (by rw [hcode, hpc12n]; exact check_bb007d)
@@ -1191,6 +1231,7 @@ theorem X_valid_abi_reaches_fun_verify_uniform
     (hpc : s0.pc = ⟨0⟩)
     (hstack : s0.stack = [])
     (haw : s0.activeWords = ⟨0⟩)
+    (hmem : s0.memory = ByteArray.empty)
     (hval : s0.executionEnv.weiValue = ⟨0⟩)
     (hszGe : 164 ≤ s0.executionEnv.calldata.size)
     (hszLt : s0.executionEnv.calldata.size < 2 ^ 63)
@@ -1211,7 +1252,8 @@ theorem X_valid_abi_reaches_fun_verify_uniform
       (∀ fuel : Nat, XReaches validJumps (fuel + 77) s0 (fuel + 1) sEnd) ∧
       sEnd.executionEnv = s0.executionEnv ∧
       sEnd.accountMap = s0.accountMap ∧
-      sEnd.substate.logSeries = s0.substate.logSeries ∧
+      sEnd.substate = s0.substate ∧
+      sEnd.returnData = s0.returnData ∧
       sEnd.pc = ⟨0x28db⟩ ∧
       sEnd.stack = [uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x04 32),
                     uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x24 32),
@@ -1221,23 +1263,26 @@ theorem X_valid_abi_reaches_fun_verify_uniform
                     uInt256OfByteArray (s0.executionEnv.calldata.readBytes
                       ((uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x84 32) + ⟨4⟩).toNat) 32)] ∧
       sEnd.activeWords = ⟨3⟩ ∧
+      sEnd.memory = Bridge.Statement.dispatcherMemory ∧
       sEnd.gasAvailable.toNat = s0.gasAvailable.toNat - 288 := by
-  obtain ⟨s5, hpre, henv5, hacc5, hlog5, hpc5, hst5, haw5, hg5⟩ :=
+  obtain ⟨s5, hpre, henv5, hacc5, hsub5, hret5, hpc5, hst5, haw5, hmem5, hg5⟩ :=
     X_dispatcher_prefix_uniform (validJumps := validJumps)
-      hcode hpc hstack haw (by omega) (by omega) hSel hjd11 hjd24 (by omega)
-  obtain ⟨s12, hmid, henv12, hacc12, hlog12, hpc12, hst12, haw12, hg12⟩ :=
+      hcode hpc hstack haw hmem (by omega) (by omega) hSel hjd11 hjd24 (by omega)
+  obtain ⟨s12, hmid, henv12, hacc12, hsub12, hret12, hmem12, hpc12, hst12, haw12, hg12⟩ :=
     X_dispatcher_mid_uniform (validJumps := validJumps)
       (by rw [henv5]; exact hcode) hpc5 (by rw [henv5]; exact hst5) haw5
       (by rw [henv5]; exact hval) (by rw [henv5]; exact hszGe) (by rw [henv5]; exact hszLt)
       (by rw [henv5]; exact hRelBound) (by rw [henv5]; exact hRelFit) (by omega)
-  obtain ⟨sEnd, htail, henvE, haccE, hlogE, hpcE, hstE, hawE, hgE⟩ :=
+  obtain ⟨sEnd, htail, henvE, haccE, hsubE, hretE, hmemE, hpcE, hstE, hawE, hgE⟩ :=
     X_dispatcher_tail_uniform (validJumps := validJumps)
       (by rw [henv12, henv5]; exact hcode) hpc12 (by rw [henv12]; exact hst12) haw12
       (by rw [henv12, henv5]; exact hszLt) (by rw [henv12, henv5]; exact hRelBound)
       (by rw [henv12, henv5]; exact hLenBound) (by rw [henv12, henv5]; exact hLenFit)
       hjd28db (by omega)
   refine ⟨sEnd, ?_, henvE.trans (henv12.trans henv5), haccE.trans (hacc12.trans hacc5),
-    hlogE.trans (hlog12.trans hlog5), hpcE, by rw [henv12, henv5] at hstE; exact hstE, hawE, by omega⟩
+    hsubE.trans (hsub12.trans hsub5), hretE.trans (hret12.trans hret5), hpcE,
+    by rw [henv12, henv5] at hstE; exact hstE, hawE,
+    hmemE.trans (hmem12.trans hmem5), by omega⟩
   intro fuel
   exact XReaches.trans (hpre (fuel + 55)) (XReaches.trans (hmid (fuel + 24)) (htail fuel))
 
