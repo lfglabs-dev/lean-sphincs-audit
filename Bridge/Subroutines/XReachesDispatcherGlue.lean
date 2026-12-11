@@ -389,7 +389,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                       exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                     obtain ⟨g, hgX, hgV⟩ :=
                       X_bad_sigLen_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
-                        hcode hpc hstack haw hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenB' hLenNo
+                        hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenB' hLenNo
                         hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
                     exact ⟨77, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
                 · have hRelB' :
@@ -419,7 +419,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                     exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                   obtain ⟨g, hgX, hgV⟩ :=
                     X_bad_sigLen_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
-                      hcode hpc hstack haw hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenOver
+                      hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenOver
                       hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
                   exact ⟨67, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
               · have hRelB' :
@@ -436,7 +436,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                   exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                 obtain ⟨g, hgX, hgV⟩ :=
                   X_bad_relOff_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
-                    hcode hpc hstack haw hval h164 hszLt hselW hRelB' hRelNo
+                    hcode hpc hstack haw hmem hval h164 hszLt hselW hRelB' hRelNo
                     hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
                 exact ⟨57, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
             · have hRelOver :
@@ -450,7 +450,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                 exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
               obtain ⟨g, hgX, hgV⟩ :=
                 X_bad_relOff_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
-                  hcode hpc hstack haw hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelOver
+                  hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelOver
                   hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
               exact ⟨49, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
           · have hselW :
@@ -461,7 +461,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
             have hshort : s0.executionEnv.calldata.size < 164 := by omega
             obtain ⟨g, hgX, hgV⟩ :=
               X_short_abi_reverts (validJumps := deployedValidJumps) (fuel := 0)
-                hcode hpc hstack haw hval hsz4 hshort hselW hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
+                hcode hpc hstack haw hmem hval hsz4 hshort hselW hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
             exact ⟨34, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
         · have hbad :
               UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
