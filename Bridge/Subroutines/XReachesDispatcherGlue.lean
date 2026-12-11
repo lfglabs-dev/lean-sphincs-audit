@@ -134,8 +134,118 @@ private theorem uint_eq_of_toNat (a b : UInt256) (h : a.toNat = b.toNat) : a = b
   apply BitVec.eq_of_toNat_eq
   exact h
 
+private theorem pad64 :
+    (⟨0x40⟩ : UInt256).toNat - ByteArray.empty.size < 2 ^ System.Platform.numBits := by
+  have h64 : (⟨0x40⟩ : UInt256).toNat = 64 := by decide
+  rw [h64, ByteArray.size_empty]
+  rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> omega
+
+private theorem byteArray_toList_eq_data (bs : ByteArray) : bs.toList = bs.data.toList := by
+  suffices h : ∀ (i : Nat) (acc : List UInt8),
+      ByteArray.toList.loop bs i acc = acc.reverse ++ bs.data.toList.drop i by
+    simpa [ByteArray.toList] using h 0 []
+  intro i acc
+  fun_induction ByteArray.toList.loop bs i acc with
+  | case1 i acc hlt ih =>
+    rw [ih, List.reverse_cons, List.append_assoc, List.singleton_append]
+    have hdrop : bs.data.toList.drop i = bs.data.toList[i] :: bs.data.toList.drop (i + 1) :=
+      List.drop_eq_getElem_cons hlt
+    rw [hdrop]
+    have hsz : i < bs.data.size := hlt
+    have hget : bs.get! i = bs.data.toList[i] := by
+      show bs.data[i]! = bs.data.toList[i]
+      rw [getElem!_pos, Array.getElem_toList]
+    rw [hget]
+  | case2 i acc hge =>
+    simp [List.drop_of_length_le (Nat.le_of_not_lt hge)]
+
+private theorem fromBytes'_replicate_zero (n : Nat) : EvmYul.fromBytes' (List.replicate n 0) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ, EvmYul.fromBytes']
+    simpa using ih
+
+private theorem fromBytes'_cons_zero (bs : List UInt8) :
+    EvmYul.fromBytes' (0 :: bs) = 256 * EvmYul.fromBytes' bs := by
+  simp [EvmYul.fromBytes']
+
+private theorem be80 : EvmYul.fromByteArrayBigEndian ((⟨0x80⟩ : UInt256).toByteArray) = 0x80 := by
+  have hlist : ((⟨0x80⟩ : UInt256).toByteArray).data.toList =
+      EvmYul.toBeBytesFixed (⟨0x80⟩ : UInt256).toNat 32 :=
+    EvmYul.UInt256.toList_data_toByteArray _
+  have h80 : (⟨0x80⟩ : UInt256).toNat = 128 := by decide
+  rw [h80] at hlist
+  unfold EvmYul.fromByteArrayBigEndian EvmYul.fromBytesBigEndian
+  rw [byteArray_toList_eq_data, hlist, EvmYul.toBeBytesFixed]
+  change EvmYul.fromBytes' (EvmYul.toLeBytesFixed 128 32) = 128
+  have hle : EvmYul.toLeBytesFixed 128 32 = 128 :: List.replicate 31 0 := by
+    unfold EvmYul.toLeBytesFixed
+    have hdiv : 128 / 256 = 0 := by decide
+    have hmod : 128 % 256 = 128 := by decide
+    rw [hdiv, hmod, EvmYul.toLeBytesFixed_zero]
+    rfl
+  rw [hle, EvmYul.fromBytes', fromBytes'_replicate_zero]
+  decide
+
+private theorem dispatcherMemory_scratch :
+    Bridge.Statement.scratchPrefix Bridge.Statement.dispatcherMemory =
+      ffi.ByteArray.zeroes ⟨0x40⟩ := by
+  unfold Bridge.Statement.scratchPrefix Bridge.Statement.dispatcherMemory
+  have hwr := ByteArray.write_eq_of_grows ((⟨0x80⟩ : UInt256).toByteArray) ByteArray.empty
+    (⟨0x40⟩ : UInt256).toNat 32 (by decide) (UInt256.size_toByteArray _)
+    (by simp [ByteArray.size_empty]) pad64
+  have hsz := ByteArray.size_write ((⟨0x80⟩ : UInt256).toByteArray) ByteArray.empty
+    (⟨0x40⟩ : UInt256).toNat 32 (by decide) (UInt256.size_toByteArray _) pad64
+  rw [ByteArray.readWithPadding_eq_extract _ _ _ (by decide) (by decide)
+    (by rw [hsz, ByteArray.size_empty]; decide), hwr]
+  ext1
+  have h64 : (⟨0x40⟩ : UInt256).toNat = 64 := by decide
+  rw [h64, ByteArray.size_empty, Nat.sub_zero]
+  simp only [ByteArray.data_extract]
+  have hempty : ByteArray.empty.data.extract 0 64 = (#[] : Array UInt8) := by
+    simp [ByteArray.size_empty]
+  rw [hempty, Array.empty_append]
+  rw [show (0 + 64 : Nat) = 64 from rfl]
+  have hpre :
+      (Array.replicate 64 (0 : UInt8) ++ ((⟨0x80⟩ : UInt256).toByteArray).data).extract 0 64 =
+        (Array.replicate 64 (0 : UInt8)).extract 0 64 := by
+    simpa using
+      (Array.extract_append_left (A := Array.replicate 64 (0 : UInt8))
+        (B := ((⟨0x80⟩ : UInt256).toByteArray).data))
+  rw [hpre, Array.extract_replicate]
+  change Array.replicate 64 (0 : UInt8) = (ffi.ByteArray.zeroes (USize.ofNat 0x40)).data
+  unfold ffi.ByteArray.zeroes
+  show Array.replicate 64 (0 : UInt8) = Array.replicate (USize.ofNat 0x40).toNat 0
+  have hu : (USize.ofNat 0x40).toNat = 64 :=
+    ffi.ByteArray.toNat_natCast_of_lt 64 (by
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> omega)
+  rw [hu]
+
+private theorem dispatcherMemory_freeWord (s : EVM.State)
+    (hmem : s.memory = Bridge.Statement.dispatcherMemory) (haw : s.activeWords = ⟨3⟩) :
+    s.toMachineState.lookupMemory ⟨0x40⟩ = ⟨0x80⟩ := by
+  unfold EvmYul.MachineState.lookupMemory
+  rw [hmem, haw]
+  unfold Bridge.Statement.dispatcherMemory
+  have hszW := ByteArray.size_write ((⟨0x80⟩ : UInt256).toByteArray) ByteArray.empty
+    (⟨0x40⟩ : UInt256).toNat 32 (by decide) (UInt256.size_toByteArray _) pad64
+  have hsz : (⟨0x40⟩ : UInt256).toNat <
+      ((⟨0x80⟩ : UInt256).toByteArray.write 0 ByteArray.empty (⟨0x40⟩ : UInt256).toNat 32).size := by
+    rw [hszW, ByteArray.size_empty]; decide
+  have haw' : ¬ ((⟨0x40⟩ : UInt256) ≥ ⟨3⟩ * ⟨32⟩) := by decide
+  rw [ite_eq_right (by simpa using And.intro hsz haw')]
+  have hread := ByteArray.readWithPadding_write_self_of_grows
+    ((⟨0x80⟩ : UInt256).toByteArray) ByteArray.empty
+    (⟨0x40⟩ : UInt256).toNat 32 (by decide) (by decide) (UInt256.size_toByteArray _)
+    (by simp [ByteArray.size_empty]) pad64
+  rw [hread]
+  change UInt256.ofNat (EvmYul.fromByteArrayBigEndian ((⟨0x80⟩ : UInt256).toByteArray)) = ⟨0x80⟩
+  rw [be80]
+  rfl
+
 theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
-  intro s0 hcode hpc hstack haw hszLt hgas
+  intro s0 hcode hpc hstack haw hmem hszLt hgas
   have hjd11 : deployedValidJumps.contains ⟨0x0011⟩ = true :=
     contains_of_mem Bridge.Artifact.JumpDests.dispatcher_jumpdest_0011
   have hjd24 : deployedValidJumps.contains ⟨0x0024⟩ = true :=
@@ -200,17 +310,21 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
         have hLF := hLenF
         rw [← hidx] at hLF
         omega
-      obtain ⟨sEnd, hreach, henv, hacc, hlog, hpcE, hst, hawE, hgE⟩ :=
+      obtain ⟨sEnd, hreach, henv, hacc, hsub, hret, hpcE, hst, hawE, hmemE, hgE⟩ :=
         X_valid_abi_reaches_fun_verify_uniform (validJumps := deployedValidJumps)
-          hcode hpc hstack haw hval (by omega) hszLt hselW hRelB' hRelF' hLenB' hLenF'
+          hcode hpc hstack haw hmem hval (by omega) hszLt hselW hRelB' hRelF' hLenB' hLenF'
           hjd11 hjd24 hjd28 (by unfold cancunGasCeiling at hgas; omega)
-      refine ⟨sEnd, 76, ?_, henv, hacc, hlog, ?_, hgE⟩
+      refine ⟨sEnd, 76, ?_, henv, hacc, congrArg (fun st => st.logSeries) hsub, ?_, hgE⟩
       · intro fuelRem
         simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hreach fuelRem
-      · refine ⟨hcode ▸ henv ▸ rfl, hval ▸ henv ▸ rfl, ?_, ?_, hpcE, hawE, ?_, ?_⟩
+      · refine ⟨hcode ▸ henv ▸ rfl, hval ▸ henv ▸ rfl, ?_, ?_, hpcE, hawE, ?_, ?_, hmemE, ?_, ?_, ?_⟩
         · rw [henv]; exact hszLt
         · rw [henv]; exact hd
         · rw [hst, henv]; rfl
+        · simp [hst]
+        · rw [hmemE]; exact dispatcherMemory_scratch
+        · unfold freeMemWord
+          exact dispatcherMemory_freeWord sEnd hmemE hawE
         · rw [hgE]; unfold cancunGasCeiling dispatcherValidGas at *; omega
     · have hnone : decodeVerifyCalldata s0.executionEnv.calldata = none :=
         Option.not_isSome_iff_eq_none.mp hsome
@@ -378,7 +492,8 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
           exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
         obtain ⟨g, hgX, hgV⟩ :=
           X_nonzero_weiValue_reverts (validJumps := deployedValidJumps) (fuel := 0)
-            hcode hpc hstack haw hsz4 (by omega) hselW hvalNe hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
+            hcode hpc hstack haw hmem hsz4 (by omega) hselW hvalNe hjd11 hjd24 hjda6
+            (by unfold cancunGasCeiling at hgas; omega)
         exact ⟨27, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
       · have hbad :
             UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
