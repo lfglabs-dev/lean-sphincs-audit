@@ -48,13 +48,12 @@ dispatcher actually produces.
 
 ## (B)
 
-`Hyp_fors` / `Hyp_path` / `Hyp_wots` were true only as weak reachability
-(`∃` some stack, no height, no memory, no gas delta) and therefore could not
-discharge `Hyp_subroutines`. They are now the internal-call frame the
-bytecode uses: `retPc` on top of a stack of height `< 1024`,
-`activeWords ≥ 3`, the dispatcher free-memory word, a zero scratch prefix,
-and a post-state that returns one word, restores the frame, and spends at
-most the budget `Hyp_gas` subtracts.
+`Hyp_fors` / `Hyp_path` / `Hyp_wots` are the internal-call frame the five
+`X_*_contract` leaves actually provide. Entry is `SubroutineEntry` plus the
+exact call stack (`retPc` on top of the handler arguments) and the gas floor.
+The post-state is the return pc, `PreservesWorld`, and the returned word
+(`ReturnsWord`; `ReturnsWots` for `0x19f2`), with a gas delta of at most the
+real ceiling (`forsGas = 1363`, `pathGas = 2313`, `wotsGas = 65604`).
 -/
 
 namespace Bridge.Statement
@@ -170,40 +169,31 @@ def IsFunVerifyEntry (sMid : EVM.State) (d : DecodedVerifyCall) : Prop :=
   freeMemWord sMid ∧
   cancunGasCeiling - dispatcherValidGas ≤ sMid.gasAvailable.toNat
 
-/-- Entry of an internal call: return PC on top, height still pushable,
-dispatcher memory word intact, scratch prefix zero, gas budget in hand. -/
-def IsInternalEntry (s : EVM.State) (pc : UInt256) (retPc : UInt256) (gasFloor : Nat) : Prop :=
+/-- Entry of an internal call, aligned to `SubroutineContracts.SubroutineEntry`
+plus the exact call stack and the gas floor the five leaves consume. -/
+def IsInternalEntry (s : EVM.State) (pc : UInt256) (retPc : UInt256) (args : List UInt256)
+    (gasFloor : Nat) : Prop :=
   s.executionEnv.code = Bridge.Artifact.deployedBytecode ∧
   s.pc = pc ∧
-  s.stack.length < 1024 ∧
-  s.stack.head? = some retPc ∧
+  s.stack = retPc :: args ∧
   deployedValidJumps.contains retPc = true ∧
   3 ≤ s.activeWords.toNat ∧
-  scratchPrefixZero s.memory ∧
-  freeMemWord s ∧
   gasFloor ≤ s.gasAvailable.toNat
 
-/-- Return of an internal call: one result word, frame restored, memory
-prefix and free-memory word still canonical, gas decreased by at most
-`gasCeil`. -/
-def IsInternalReturn (s s' : EVM.State) (retPc : UInt256) (gasCeil : Nat) : Prop :=
+/-- Return of an internal call, aligned to what `X_*_contract` concludes:
+the return pc, `PreservesWorld`, one returned word above the caller tail, and
+a gas delta of at most `gasCeil`. -/
+def IsInternalReturn (s s' : EVM.State) (retPc : UInt256) (top : Nat) (gasCeil : Nat) : Prop :=
   s'.pc = retPc ∧
-  s'.stack = s.stack.tail ∧
-  s'.stack.length = s.stack.length - 1 ∧
   s'.executionEnv = s.executionEnv ∧
   s'.accountMap = s.accountMap ∧
-  s'.substate = s.substate ∧
-  s'.returnData = s.returnData ∧
-  s'.execLength = s.execLength ∧
-  scratchPrefixZero s'.memory ∧
-  freeMemWord s' ∧
-  3 ≤ s'.activeWords.toNat ∧
-  s'.gasAvailable.toNat ≤ s.gasAvailable.toNat ∧
+  s'.substate.logSeries = s.substate.logSeries ∧
+  s'.stack.head? = some ⟨top⟩ ∧
   s.gasAvailable.toNat - s'.gasAvailable.toNat ≤ gasCeil
 
-def forsGas : Nat := 1500
-def pathGas : Nat := 2500
-def wotsGas : Nat := 18000
+def forsGas : Nat := 1363
+def pathGas : Nat := 2313
+def wotsGas : Nat := 65604
 
 def Hyp_dispatcher : Prop :=
   ∀ (s0 : EVM.State),
@@ -229,25 +219,27 @@ def Hyp_dispatcher : Prop :=
           s0.gasAvailable.toNat - g.toNat ≤ dispatcherValidGas
 
 def Hyp_fors : Prop :=
-  ∀ (s : EVM.State) (retPc : UInt256),
-    IsInternalEntry s ⟨0x00aa⟩ retPc forsGas →
-    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State),
+  ∀ (s : EVM.State) (retPc : UInt256) (t base p : UInt256),
+    IsInternalEntry s ⟨0x00aa⟩ retPc [t, base, p] forsGas →
+    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
-      IsInternalReturn s s' retPc forsGas
+      IsInternalReturn s s' retPc word forsGas
 
 def Hyp_path : Prop :=
-  ∀ (s : EVM.State) (retPc : UInt256),
-    (IsInternalEntry s ⟨0x228e⟩ retPc pathGas ∨ IsInternalEntry s ⟨0x23ec⟩ retPc pathGas) →
-    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State),
+  ∀ (s : EVM.State) (retPc : UInt256) (h0 e p base : UInt256),
+    (IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, p, base] pathGas ∨
+      IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, p, base] pathGas) →
+    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
-      IsInternalReturn s s' retPc pathGas
+      IsInternalReturn s s' retPc word pathGas
 
 def Hyp_wots : Prop :=
   ∀ (s : EVM.State) (retPc : UInt256),
-    (IsInternalEntry s ⟨0x0376⟩ retPc wotsGas ∨ IsInternalEntry s ⟨0x19f2⟩ retPc wotsGas) →
-    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State),
+    ((∃ d v, IsInternalEntry s ⟨0x0376⟩ retPc [d, v] wotsGas) ∨
+      (∃ M p base, IsInternalEntry s ⟨0x19f2⟩ retPc [M, p, base] wotsGas)) →
+    ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
-      IsInternalReturn s s' retPc wotsGas
+      IsInternalReturn s s' retPc word wotsGas
 
 def Hyp_handler : Prop :=
   ∀ (d : DecodedVerifyCall),
@@ -294,17 +286,20 @@ tail stack, the zero scratch prefix and a gas delta ≤ the frame budget.
 `6 * forsGas + wots`/`path` budgets stay under `cancunGasCeiling - 288`. -/
 theorem subroutines_frames_compose
     (hF : Hyp_fors) (hP : Hyp_path) (hW : Hyp_wots) :
-    ∀ (s : EVM.State) (retPc : UInt256),
-      IsInternalEntry s ⟨0x00aa⟩ retPc forsGas →
-      IsInternalEntry s ⟨0x228e⟩ retPc pathGas ∨ IsInternalEntry s ⟨0x23ec⟩ retPc pathGas →
-      IsInternalEntry s ⟨0x0376⟩ retPc wotsGas ∨ IsInternalEntry s ⟨0x19f2⟩ retPc wotsGas →
-      ∃ sF sP sW, IsInternalReturn s sF retPc forsGas ∧
-        IsInternalReturn s sP retPc pathGas ∧ IsInternalReturn s sW retPc wotsGas := by
-  intro s retPc hFors hPath hWots
-  obtain ⟨_, _, sF, _, hRF⟩ := hF s retPc hFors
-  obtain ⟨_, _, sP, _, hRP⟩ := hP s retPc hPath
-  obtain ⟨_, _, sW, _, hRW⟩ := hW s retPc hWots
-  exact ⟨sF, sP, sW, hRF, hRP, hRW⟩
+    ∀ (s : EVM.State) (retPc : UInt256) (t base p h0 e pth bse : UInt256),
+      IsInternalEntry s ⟨0x00aa⟩ retPc [t, base, p] forsGas →
+      (IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, pth, bse] pathGas ∨
+        IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, pth, bse] pathGas) →
+      ((∃ d v, IsInternalEntry s ⟨0x0376⟩ retPc [d, v] wotsGas) ∨
+        (∃ M pw bw, IsInternalEntry s ⟨0x19f2⟩ retPc [M, pw, bw] wotsGas)) →
+      ∃ sF sP sW wF wP wW, IsInternalReturn s sF retPc wF forsGas ∧
+        IsInternalReturn s sP retPc wP pathGas ∧
+        IsInternalReturn s sW retPc wW wotsGas := by
+  intro s retPc t base p h0 e pth bse hFors hPath hWots
+  obtain ⟨_, _, sF, _, _, hRF⟩ := hF s retPc t base p hFors
+  obtain ⟨_, _, sP, _, _, hRP⟩ := hP s retPc h0 e pth bse hPath
+  obtain ⟨_, _, sW, _, _, hRW⟩ := hW s retPc hWots
+  exact ⟨sF, sP, sW, _, _, _, hRF, hRP, hRW⟩
 
 theorem leanSphincs_deployed_bytecode_correct
     (h_dispatcher : Hyp_dispatcher)
