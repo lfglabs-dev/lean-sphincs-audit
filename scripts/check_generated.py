@@ -23,10 +23,16 @@ def check_certificates(root: Path, output: Path) -> None:
     ):
         script = shutil.copy(root / f"scripts/gen_{generator}.py", scripts)
         subprocess.run([sys.executable, script], cwd=output, check=True, stdout=subprocess.DEVNULL)
-    certificates = sorted(generated.glob("*.lean"))
-    if len(certificates) != 18:
-        raise SystemExit(f"Expected 18 generated certificates, got {len(certificates)}")
-    for certificate in certificates:
+    expected = {
+        *(f"{kind}Check{index}" for kind in ("Chain", "Wots") for index in range(1, 5)),
+        "MerkleRoundStep", "XReachesChain", "XReachesFors", "XReachesPath18",
+        "XReachesPureMeta", "XReachesVerify", "XReachesVerifyBlocks",
+        "XReachesVerifyStage1", "XReachesWots", "XReachesWotsWide",
+    }
+    actual = {path.stem for path in generated.glob("*.lean")}
+    if actual != expected:
+        raise SystemExit(f"Unexpected certificate inventory: {sorted(actual ^ expected)}")
+    for certificate in sorted(generated.glob("*.lean")):
         name = certificate.relative_to(output)
         if (root / name).read_bytes() != certificate.read_bytes():
             raise SystemExit(f"Generated certificate differs: {name}")
