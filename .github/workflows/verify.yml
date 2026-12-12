@@ -34,3 +34,9 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Compile artifacts, build proofs, run examples and audit axioms
         run: make verify
+      - name: Run upstream Solidity tests and compare executable bytes
+        run: |
+          curl --retry 3 -fsSL https://github.com/foundry-rs/foundry/releases/download/v1.10.0/foundry_v1.10.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/foundry.tar.gz"
+          echo "90729233bd9a683b872783ae2e3217fb56876fa2a3c37185f13e39dca8525041  $RUNNER_TEMP/foundry.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/foundry.tar.gz" -C "$RUNNER_TEMP" forge
+          PATH="$RUNNER_TEMP:$PATH" make foundry

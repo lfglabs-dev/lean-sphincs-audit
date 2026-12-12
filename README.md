@@ -69,6 +69,11 @@ and runs the [axiom audit](Bridge/AxiomsCheck.lean) and Yul round trip.
 The audit allows only `propext`, `Classical.choice` and `Quot.sound` in the
 final theorem's transitive axiom dependencies.
 
+CI also runs `make foundry` with Forge 1.10.0. It runs the upstream Solidity
+tests in a temporary directory and compares the executable bytes, excluding
+metadata. This separate test does not replace the full runtime comparison in
+`make verify`.
+
 The result is relative to the upstream reference algorithm and formal EVM
 semantics. It does **not** establish cryptographic unforgeability, include
 transaction intrinsic or calldata charges, or cover another compiler output.
