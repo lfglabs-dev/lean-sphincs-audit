@@ -47,6 +47,13 @@ The [specification card](SPEC_CARD.md) lists the preconditions and outcomes.
 | Which code does the result cover? | [Compiler and byte comparison](scripts/check_pins.py) and [regeneration](scripts/check_generated.py) | Trust the provenance of the inputs and the comparison tools for source attribution. Compare on-chain runtime bytes independently before applying it to an address. |
 | Does the importer agree on examples? | [Import coverage](Bridge/Model/ImportedLeanSphincs.lean), [model examples](Bridge/Model/DifferentialKat.lean) and [machine examples](Bridge/Subroutines/EvmBytecodeKat.lean) | Neither coverage nor sampled execution proves Solidity-to-model equivalence. The release theorem reasons about runtime bytes directly. |
 
+The [regeneration check](scripts/check_generated.py) runs eleven proof generators
+in a temporary tree with an initially empty `Bridge/Subroutines` directory.
+It compares 18 Lean files byte-for-byte, including the chain and WOTS chunks,
+the Merkle step and the generated verifier blocks. The generators are not
+trusted proof rules: Lean checks their output. Other sources, including the
+runtime slice definitions retained by the artifact generator, require review.
+
 Run `make verify` from a fresh recursive checkout as described in the
 [README](README.md). A successful build alone does not establish that the
 generated files match the compiler, and byte equality alone does not establish
