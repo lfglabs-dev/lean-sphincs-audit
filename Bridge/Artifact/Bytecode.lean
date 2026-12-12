@@ -2955,4 +2955,1722 @@ theorem deployedBytecode_size : deployedBytecode.size = 11582 := by
 #guard deployedBytecode.get! 0 == 0x60
 #guard deployedBytecode.get! 11581 == 0x33
 
+section RuntimeSlices
+
+/-- First 22 chunks (`0x0000..0x015f`, 352 bytes) covering the entire ABI dispatcher (`0x0000..0x00a9`)
+    with 176 bytes of margin so `decode_append_left` / `checkCode_append_left` apply directly. -/
+def dispSlice : ByteArray :=
+  (((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4))) ++
+   ((baChunk5 ++ (baChunk6 ++ baChunk7)) ++ (baChunk8 ++ (baChunk9 ++ baChunk10)))) ++
+  (((baChunk11 ++ baChunk12) ++ (baChunk13 ++ (baChunk14 ++ baChunk15))) ++
+   ((baChunk16 ++ (baChunk17 ++ baChunk18)) ++ (baChunk19 ++ (baChunk20 ++ baChunk21))))
+
+theorem dispSlice_size : dispSlice.size = 352 := by
+  unfold dispSlice
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size,
+    baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size,
+    baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size,
+    baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size]
+
+theorem deployedBytecode_eq_dispSlice_append : ∃ rest : ByteArray, deployedBytecode = dispSlice ++ rest := by
+  unfold deployedBytecode
+  change ∃ rest, (((((dispSlice ++ _) ++ _) ++ _) ++ _) ++ _) = dispSlice ++ rest
+  rw [ByteArray.append_assoc, ByteArray.append_assoc, ByteArray.append_assoc, ByteArray.append_assoc]
+  exact ⟨_, rfl⟩
+
+/-- Literal 352-byte `ByteArray` for `0x0000..0x015f` (O(1) kernel lookup, 0 `toUTF8`). -/
+def dispSliceLit : ByteArray := ⟨#[0x60, 0x80, 0x60, 0x40, 0x52, 0x60, 0x04, 0x36, 0x10, 0x15, 0x61, 0x00, 0x11, 0x57, 0x5f, 0x80, 0xfd, 0x5b, 0x5f, 0x35, 0x60, 0xe0, 0x1c, 0x63, 0xf2, 0xfd, 0x7e, 0x98, 0x14, 0x61, 0x00, 0x24, 0x57, 0x5f, 0x80, 0xfd, 0x5b, 0x34, 0x61, 0x00, 0xa6, 0x57, 0x60, 0xa0, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfc, 0x36, 0x01, 0x12, 0x61, 0x00, 0xa6, 0x57, 0x60, 0x84, 0x35, 0x60, 0x04, 0x35, 0x60, 0x64, 0x35, 0x60, 0x44, 0x35, 0x60, 0x24, 0x35, 0x67, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x85, 0x11, 0x61, 0x00, 0xa6, 0x57, 0x36, 0x60, 0x23, 0x86, 0x01, 0x12, 0x15, 0x61, 0x00, 0xa6, 0x57, 0x84, 0x60, 0x04, 0x01, 0x35, 0x94, 0x67, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x86, 0x11, 0x61, 0x00, 0xa6, 0x57, 0x36, 0x60, 0x24, 0x87, 0x83, 0x01, 0x01, 0x11, 0x61, 0x00, 0xa6, 0x57, 0x60, 0x24, 0x01, 0x93, 0x61, 0x28, 0xdb, 0x56, 0x5b, 0x5f, 0x80, 0xfd, 0x5b, 0x60, 0x12, 0x64, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x93, 0x80, 0x35, 0x60, 0x28, 0x52, 0x82, 0x84, 0x17, 0x60, 0x08, 0x52, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x16, 0x1a, 0x60, 0x3a, 0x5f, 0x20, 0x81, 0x52, 0x81, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x81, 0x1c, 0x64, 0x01, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x24, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x02]⟩
+
+set_option maxRecDepth 4000 in
+/-- `dispSlice = dispSliceLit` (kernel `rfl`; replaces recursive `decide` over `baChunk0..21`). -/
+theorem dispSlice_eq_lit : dispSlice = dispSliceLit := by
+  rfl
+
+
+
+/-- Chunk-aligned `path5` window `baChunk552..baChunk574` (`0x2280..0x23f0`, 368 bytes),
+    covering the `path5` subroutine `0x228e..0x23ec` (350 bytes). -/
+def path5Slice : ByteArray :=
+  ((((((baChunk552 ++ baChunk553) ++ (((baChunk554 ++ baChunk555) ++ (baChunk556 ++ (baChunk557 ++ baChunk558))) ++ ((baChunk559 ++ (baChunk560 ++ baChunk561)) ++ (baChunk562 ++ (baChunk563 ++ baChunk564))))) ++ ((baChunk565 ++ baChunk566) ++ (baChunk567 ++ (baChunk568 ++ baChunk569)))) ++ (baChunk570 ++ (baChunk571 ++ baChunk572))) ++ baChunk573) ++ baChunk574)
+
+theorem path5Slice_size : path5Slice.size = 368 := by
+  unfold path5Slice
+  simp only [ByteArray.size_append, baChunk552_size, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size]
+
+private def path5Pre0 : ByteArray := ((((((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4))) ++ ((baChunk5 ++ (baChunk6 ++ baChunk7)) ++ (baChunk8 ++ (baChunk9 ++ baChunk10)))) ++ (((baChunk11 ++ baChunk12) ++ (baChunk13 ++ (baChunk14 ++ baChunk15))) ++ ((baChunk16 ++ (baChunk17 ++ baChunk18)) ++ (baChunk19 ++ (baChunk20 ++ baChunk21))))) ++ ((((baChunk22 ++ baChunk23) ++ (baChunk24 ++ (baChunk25 ++ baChunk26))) ++ ((baChunk27 ++ (baChunk28 ++ baChunk29)) ++ (baChunk30 ++ (baChunk31 ++ baChunk32)))) ++ (((baChunk33 ++ (baChunk34 ++ baChunk35)) ++ (baChunk36 ++ (baChunk37 ++ baChunk38))) ++ ((baChunk39 ++ (baChunk40 ++ baChunk41)) ++ (baChunk42 ++ (baChunk43 ++ baChunk44)))))) ++ (((((baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49))) ++ ((baChunk50 ++ (baChunk51 ++ baChunk52)) ++ (baChunk53 ++ (baChunk54 ++ baChunk55)))) ++ (((baChunk56 ++ baChunk57) ++ (baChunk58 ++ (baChunk59 ++ baChunk60))) ++ ((baChunk61 ++ (baChunk62 ++ baChunk63)) ++ (baChunk64 ++ (baChunk65 ++ baChunk66))))) ++ ((((baChunk67 ++ baChunk68) ++ (baChunk69 ++ (baChunk70 ++ baChunk71))) ++ ((baChunk72 ++ (baChunk73 ++ baChunk74)) ++ (baChunk75 ++ (baChunk76 ++ baChunk77)))) ++ (((baChunk78 ++ (baChunk79 ++ baChunk80)) ++ (baChunk81 ++ (baChunk82 ++ baChunk83))) ++ ((baChunk84 ++ (baChunk85 ++ baChunk86)) ++ (baChunk87 ++ (baChunk88 ++ baChunk89))))))) ++ ((((((baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94))) ++ ((baChunk95 ++ (baChunk96 ++ baChunk97)) ++ (baChunk98 ++ (baChunk99 ++ baChunk100)))) ++ (((baChunk101 ++ baChunk102) ++ (baChunk103 ++ (baChunk104 ++ baChunk105))) ++ ((baChunk106 ++ (baChunk107 ++ baChunk108)) ++ (baChunk109 ++ (baChunk110 ++ baChunk111))))) ++ ((((baChunk112 ++ baChunk113) ++ (baChunk114 ++ (baChunk115 ++ baChunk116))) ++ ((baChunk117 ++ (baChunk118 ++ baChunk119)) ++ (baChunk120 ++ (baChunk121 ++ baChunk122)))) ++ (((baChunk123 ++ (baChunk124 ++ baChunk125)) ++ (baChunk126 ++ (baChunk127 ++ baChunk128))) ++ ((baChunk129 ++ (baChunk130 ++ baChunk131)) ++ (baChunk132 ++ (baChunk133 ++ baChunk134)))))) ++ (((((baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139))) ++ ((baChunk140 ++ (baChunk141 ++ baChunk142)) ++ (baChunk143 ++ (baChunk144 ++ baChunk145)))) ++ (((baChunk146 ++ (baChunk147 ++ baChunk148)) ++ (baChunk149 ++ (baChunk150 ++ baChunk151))) ++ ((baChunk152 ++ (baChunk153 ++ baChunk154)) ++ (baChunk155 ++ (baChunk156 ++ baChunk157))))) ++ ((((baChunk158 ++ baChunk159) ++ (baChunk160 ++ (baChunk161 ++ baChunk162))) ++ ((baChunk163 ++ (baChunk164 ++ baChunk165)) ++ (baChunk166 ++ (baChunk167 ++ baChunk168)))) ++ (((baChunk169 ++ (baChunk170 ++ baChunk171)) ++ (baChunk172 ++ (baChunk173 ++ baChunk174))) ++ ((baChunk175 ++ (baChunk176 ++ baChunk177)) ++ (baChunk178 ++ (baChunk179 ++ baChunk180)))))))) ++ (((((((baChunk181 ++ baChunk182) ++ (baChunk183 ++ (baChunk184 ++ baChunk185))) ++ ((baChunk186 ++ (baChunk187 ++ baChunk188)) ++ (baChunk189 ++ (baChunk190 ++ baChunk191)))) ++ (((baChunk192 ++ baChunk193) ++ (baChunk194 ++ (baChunk195 ++ baChunk196))) ++ ((baChunk197 ++ (baChunk198 ++ baChunk199)) ++ (baChunk200 ++ (baChunk201 ++ baChunk202))))) ++ ((((baChunk203 ++ baChunk204) ++ (baChunk205 ++ (baChunk206 ++ baChunk207))) ++ ((baChunk208 ++ (baChunk209 ++ baChunk210)) ++ (baChunk211 ++ (baChunk212 ++ baChunk213)))) ++ (((baChunk214 ++ (baChunk215 ++ baChunk216)) ++ (baChunk217 ++ (baChunk218 ++ baChunk219))) ++ ((baChunk220 ++ (baChunk221 ++ baChunk222)) ++ (baChunk223 ++ (baChunk224 ++ baChunk225)))))) ++ (((((baChunk226 ++ baChunk227) ++ (baChunk228 ++ (baChunk229 ++ baChunk230))) ++ ((baChunk231 ++ (baChunk232 ++ baChunk233)) ++ (baChunk234 ++ (baChunk235 ++ baChunk236)))) ++ (((baChunk237 ++ baChunk238) ++ (baChunk239 ++ (baChunk240 ++ baChunk241))) ++ ((baChunk242 ++ (baChunk243 ++ baChunk244)) ++ (baChunk245 ++ (baChunk246 ++ baChunk247))))) ++ ((((baChunk248 ++ baChunk249) ++ (baChunk250 ++ (baChunk251 ++ baChunk252))) ++ ((baChunk253 ++ (baChunk254 ++ baChunk255)) ++ (baChunk256 ++ (baChunk257 ++ baChunk258)))) ++ (((baChunk259 ++ (baChunk260 ++ baChunk261)) ++ (baChunk262 ++ (baChunk263 ++ baChunk264))) ++ ((baChunk265 ++ (baChunk266 ++ baChunk267)) ++ (baChunk268 ++ (baChunk269 ++ baChunk270))))))) ++ ((((((baChunk271 ++ baChunk272) ++ (baChunk273 ++ (baChunk274 ++ baChunk275))) ++ ((baChunk276 ++ (baChunk277 ++ baChunk278)) ++ (baChunk279 ++ (baChunk280 ++ baChunk281)))) ++ (((baChunk282 ++ baChunk283) ++ (baChunk284 ++ (baChunk285 ++ baChunk286))) ++ ((baChunk287 ++ (baChunk288 ++ baChunk289)) ++ (baChunk290 ++ (baChunk291 ++ baChunk292))))) ++ ((((baChunk293 ++ baChunk294) ++ (baChunk295 ++ (baChunk296 ++ baChunk297))) ++ ((baChunk298 ++ (baChunk299 ++ baChunk300)) ++ (baChunk301 ++ (baChunk302 ++ baChunk303)))) ++ (((baChunk304 ++ (baChunk305 ++ baChunk306)) ++ (baChunk307 ++ (baChunk308 ++ baChunk309))) ++ ((baChunk310 ++ (baChunk311 ++ baChunk312)) ++ (baChunk313 ++ (baChunk314 ++ baChunk315)))))) ++ (((((baChunk316 ++ baChunk317) ++ (baChunk318 ++ (baChunk319 ++ baChunk320))) ++ ((baChunk321 ++ (baChunk322 ++ baChunk323)) ++ (baChunk324 ++ (baChunk325 ++ baChunk326)))) ++ (((baChunk327 ++ (baChunk328 ++ baChunk329)) ++ (baChunk330 ++ (baChunk331 ++ baChunk332))) ++ ((baChunk333 ++ (baChunk334 ++ baChunk335)) ++ (baChunk336 ++ (baChunk337 ++ baChunk338))))) ++ ((((baChunk339 ++ baChunk340) ++ (baChunk341 ++ (baChunk342 ++ baChunk343))) ++ ((baChunk344 ++ (baChunk345 ++ baChunk346)) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)))) ++ (((baChunk350 ++ (baChunk351 ++ baChunk352)) ++ (baChunk353 ++ (baChunk354 ++ baChunk355))) ++ ((baChunk356 ++ (baChunk357 ++ baChunk358)) ++ (baChunk359 ++ (baChunk360 ++ baChunk361)))))))))
+
+set_option maxRecDepth 20000 in
+private theorem path5Pre0_size : path5Pre0.size = 5792 := by
+  unfold path5Pre0
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size]
+
+private def path5Pre1 : ByteArray := (((((((baChunk362 ++ baChunk363) ++ (baChunk364 ++ (baChunk365 ++ baChunk366))) ++ ((baChunk367 ++ (baChunk368 ++ baChunk369)) ++ (baChunk370 ++ (baChunk371 ++ baChunk372)))) ++ (((baChunk373 ++ baChunk374) ++ (baChunk375 ++ (baChunk376 ++ baChunk377))) ++ ((baChunk378 ++ (baChunk379 ++ baChunk380)) ++ (baChunk381 ++ (baChunk382 ++ baChunk383))))) ++ ((((baChunk384 ++ baChunk385) ++ (baChunk386 ++ (baChunk387 ++ baChunk388))) ++ ((baChunk389 ++ (baChunk390 ++ baChunk391)) ++ (baChunk392 ++ (baChunk393 ++ baChunk394)))) ++ (((baChunk395 ++ (baChunk396 ++ baChunk397)) ++ (baChunk398 ++ (baChunk399 ++ baChunk400))) ++ ((baChunk401 ++ (baChunk402 ++ baChunk403)) ++ (baChunk404 ++ (baChunk405 ++ baChunk406)))))) ++ (((((baChunk407 ++ baChunk408) ++ (baChunk409 ++ (baChunk410 ++ baChunk411))) ++ ((baChunk412 ++ (baChunk413 ++ baChunk414)) ++ (baChunk415 ++ (baChunk416 ++ baChunk417)))) ++ (((baChunk418 ++ baChunk419) ++ (baChunk420 ++ (baChunk421 ++ baChunk422))) ++ ((baChunk423 ++ (baChunk424 ++ baChunk425)) ++ (baChunk426 ++ (baChunk427 ++ baChunk428))))) ++ ((((baChunk429 ++ baChunk430) ++ (baChunk431 ++ (baChunk432 ++ baChunk433))) ++ ((baChunk434 ++ (baChunk435 ++ baChunk436)) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)))) ++ (((baChunk440 ++ (baChunk441 ++ baChunk442)) ++ (baChunk443 ++ (baChunk444 ++ baChunk445))) ++ ((baChunk446 ++ (baChunk447 ++ baChunk448)) ++ (baChunk449 ++ (baChunk450 ++ baChunk451))))))) ++ ((((((baChunk452 ++ baChunk453) ++ (baChunk454 ++ (baChunk455 ++ baChunk456))) ++ ((baChunk457 ++ (baChunk458 ++ baChunk459)) ++ (baChunk460 ++ (baChunk461 ++ baChunk462)))) ++ (((baChunk463 ++ baChunk464) ++ (baChunk465 ++ (baChunk466 ++ baChunk467))) ++ ((baChunk468 ++ (baChunk469 ++ baChunk470)) ++ (baChunk471 ++ (baChunk472 ++ baChunk473))))) ++ ((((baChunk474 ++ baChunk475) ++ (baChunk476 ++ (baChunk477 ++ baChunk478))) ++ ((baChunk479 ++ (baChunk480 ++ baChunk481)) ++ (baChunk482 ++ (baChunk483 ++ baChunk484)))) ++ (((baChunk485 ++ (baChunk486 ++ baChunk487)) ++ (baChunk488 ++ (baChunk489 ++ baChunk490))) ++ ((baChunk491 ++ (baChunk492 ++ baChunk493)) ++ (baChunk494 ++ (baChunk495 ++ baChunk496)))))) ++ (((((baChunk497 ++ baChunk498) ++ (baChunk499 ++ (baChunk500 ++ baChunk501))) ++ ((baChunk502 ++ (baChunk503 ++ baChunk504)) ++ (baChunk505 ++ (baChunk506 ++ baChunk507)))) ++ (((baChunk508 ++ (baChunk509 ++ baChunk510)) ++ (baChunk511 ++ (baChunk512 ++ baChunk513))) ++ ((baChunk514 ++ (baChunk515 ++ baChunk516)) ++ (baChunk517 ++ (baChunk518 ++ baChunk519))))) ++ ((((baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524))) ++ ((baChunk525 ++ (baChunk526 ++ baChunk527)) ++ (baChunk528 ++ (baChunk529 ++ baChunk530)))) ++ (((baChunk531 ++ (baChunk532 ++ baChunk533)) ++ (baChunk534 ++ (baChunk535 ++ baChunk536))) ++ ((baChunk537 ++ (baChunk538 ++ baChunk539)) ++ (baChunk540 ++ (baChunk541 ++ baChunk542))))))))
+
+set_option maxRecDepth 20000 in
+private theorem path5Pre1_size : path5Pre1.size = 2896 := by
+  unfold path5Pre1
+  simp only [ByteArray.size_append, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size]
+
+private def path5Pre2 : ByteArray := ((baChunk543 ++ baChunk544) ++ (baChunk545 ++ (baChunk546 ++ baChunk547)))
+
+private theorem path5Pre2_size : path5Pre2.size = 80 := by
+  unfold path5Pre2
+  simp only [ByteArray.size_append, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size]
+
+private def path5Pre3 : ByteArray := (baChunk548 ++ (baChunk549 ++ baChunk550))
+
+private theorem path5Pre3_size : path5Pre3.size = 48 := by
+  unfold path5Pre3
+  simp only [ByteArray.size_append, baChunk548_size, baChunk549_size, baChunk550_size]
+
+private def path5Pre4 : ByteArray := baChunk551
+
+private theorem path5Pre4_size : path5Pre4.size = 16 := by
+  unfold path5Pre4
+  simp only [baChunk551_size]
+
+def path5Pre : ByteArray :=
+  ((((path5Pre0 ++ path5Pre1) ++ path5Pre2) ++ path5Pre3) ++ path5Pre4)
+
+theorem path5Pre_size : path5Pre.size = 8832 := by
+  unfold path5Pre
+  simp only [ByteArray.size_append, path5Pre0_size, path5Pre1_size, path5Pre2_size, path5Pre3_size, path5Pre4_size]
+
+def path5Post : ByteArray :=
+  (((baChunk575 ++ (((baChunk576 ++ (baChunk577 ++ baChunk578)) ++ (baChunk579 ++ (baChunk580 ++ baChunk581))) ++ ((baChunk582 ++ (baChunk583 ++ baChunk584)) ++ (baChunk585 ++ (baChunk586 ++ baChunk587))))) ++ (((((baChunk588 ++ baChunk589) ++ (baChunk590 ++ (baChunk591 ++ baChunk592))) ++ ((baChunk593 ++ (baChunk594 ++ baChunk595)) ++ (baChunk596 ++ (baChunk597 ++ baChunk598)))) ++ (((baChunk599 ++ baChunk600) ++ (baChunk601 ++ (baChunk602 ++ baChunk603))) ++ ((baChunk604 ++ (baChunk605 ++ baChunk606)) ++ (baChunk607 ++ (baChunk608 ++ baChunk609))))) ++ ((((baChunk610 ++ baChunk611) ++ (baChunk612 ++ (baChunk613 ++ baChunk614))) ++ ((baChunk615 ++ (baChunk616 ++ baChunk617)) ++ (baChunk618 ++ (baChunk619 ++ baChunk620)))) ++ (((baChunk621 ++ (baChunk622 ++ baChunk623)) ++ (baChunk624 ++ (baChunk625 ++ baChunk626))) ++ ((baChunk627 ++ (baChunk628 ++ baChunk629)) ++ (baChunk630 ++ (baChunk631 ++ baChunk632))))))) ++ ((((((baChunk633 ++ baChunk634) ++ (baChunk635 ++ (baChunk636 ++ baChunk637))) ++ ((baChunk638 ++ (baChunk639 ++ baChunk640)) ++ (baChunk641 ++ (baChunk642 ++ baChunk643)))) ++ (((baChunk644 ++ baChunk645) ++ (baChunk646 ++ (baChunk647 ++ baChunk648))) ++ ((baChunk649 ++ (baChunk650 ++ baChunk651)) ++ (baChunk652 ++ (baChunk653 ++ baChunk654))))) ++ ((((baChunk655 ++ baChunk656) ++ (baChunk657 ++ (baChunk658 ++ baChunk659))) ++ ((baChunk660 ++ (baChunk661 ++ baChunk662)) ++ (baChunk663 ++ (baChunk664 ++ baChunk665)))) ++ (((baChunk666 ++ (baChunk667 ++ baChunk668)) ++ (baChunk669 ++ (baChunk670 ++ baChunk671))) ++ ((baChunk672 ++ (baChunk673 ++ baChunk674)) ++ (baChunk675 ++ (baChunk676 ++ baChunk677)))))) ++ (((((baChunk678 ++ baChunk679) ++ (baChunk680 ++ (baChunk681 ++ baChunk682))) ++ ((baChunk683 ++ (baChunk684 ++ baChunk685)) ++ (baChunk686 ++ (baChunk687 ++ baChunk688)))) ++ (((baChunk689 ++ (baChunk690 ++ baChunk691)) ++ (baChunk692 ++ (baChunk693 ++ baChunk694))) ++ ((baChunk695 ++ (baChunk696 ++ baChunk697)) ++ (baChunk698 ++ (baChunk699 ++ baChunk700))))) ++ ((((baChunk701 ++ baChunk702) ++ (baChunk703 ++ (baChunk704 ++ baChunk705))) ++ ((baChunk706 ++ (baChunk707 ++ baChunk708)) ++ (baChunk709 ++ (baChunk710 ++ baChunk711)))) ++ (((baChunk712 ++ (baChunk713 ++ baChunk714)) ++ (baChunk715 ++ (baChunk716 ++ baChunk717))) ++ ((baChunk718 ++ (baChunk719 ++ baChunk720)) ++ (baChunk721 ++ (baChunk722 ++ baChunk723))))))))
+
+set_option maxRecDepth 20000 in
+theorem deployedBytecode_eq_path5_append :
+    deployedBytecode = path5Pre ++ path5Slice ++ path5Post := by
+  unfold deployedBytecode path5Pre path5Slice path5Post path5Pre0 path5Pre1 path5Pre2 path5Pre3 path5Pre4
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 368-byte `ByteArray` for `baChunk552..baChunk574` (O(1) kernel lookup, 0 `toUTF8`). -/
+def path5SliceLit : ByteArray := ⟨#[
+    0x56, 0x5b, 0x61, 0x02, 0xfe, 0x52, 0x61, 0x02, 0xb0, 0x60, 0x60, 0x20, 0x91, 0x56, 0x5b, 0x82,
+    0x60, 0x12, 0x64, 0x05, 0x00, 0x00, 0x00, 0x00, 0x95, 0x94, 0x81, 0x93, 0x7f, 0x28, 0x3a, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x87,
+    0x16, 0x1a, 0x90, 0x81, 0x52, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x81, 0x1c,
+    0x64, 0x01, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60,
+    0x4c, 0x5f, 0x20, 0x81, 0x52, 0x81, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28,
+    0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x01, 0x85, 0x60, 0x02, 0x1c, 0x64, 0x02, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60,
+    0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x24, 0x83, 0x01, 0x90, 0x60,
+    0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x03, 0x1c, 0x64, 0x03, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52,
+    0x60, 0x36, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x60, 0x48, 0x7f, 0x28, 0x3a, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60,
+    0x04, 0x1c, 0x64, 0x04, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16,
+    0x1a, 0x91, 0x60, 0x4c, 0x5f, 0x20, 0x83, 0x52, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x60, 0x05,
+    0x1c, 0x17, 0x17, 0x60, 0x08, 0x52, 0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x82, 0x60, 0x12]⟩
+
+set_option maxRecDepth 8000 in
+/-- `path5Slice = path5SliceLit` (kernel `rfl`, same route as `dispSlice_eq_lit`). -/
+theorem path5Slice_eq_lit : path5Slice = path5SliceLit := by
+  rfl
+
+theorem deployedBytecode_eq_path5SliceLit_append :
+    deployedBytecode = path5Pre ++ path5SliceLit ++ path5Post := by
+  rw [← path5Slice_eq_lit]
+  exact deployedBytecode_eq_path5_append
+
+
+/-- Chunk-aligned FORS window `baChunk10..baChunk55` (`0x00a0..0x0370`, 736 bytes).
+    Decoding any pc in that window reduces to `decode forsSliceLit (pc - 160)`. -/
+def forsPre : ByteArray :=
+  ((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4))) ++ (baChunk5 ++ (baChunk6 ++ baChunk7))) ++ (baChunk8 ++ baChunk9))
+
+theorem forsPre_size : forsPre.size = 160 := by
+  unfold forsPre
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size]
+
+
+def forsSlice : ByteArray :=
+  ((baChunk10 ++ (((baChunk11 ++ baChunk12) ++ (baChunk13 ++ (baChunk14 ++ baChunk15))) ++ ((baChunk16 ++ (baChunk17 ++ baChunk18)) ++ (baChunk19 ++ (baChunk20 ++ baChunk21))))) ++ (((((baChunk22 ++ baChunk23) ++ (baChunk24 ++ (baChunk25 ++ baChunk26))) ++ ((baChunk27 ++ (baChunk28 ++ baChunk29)) ++ (baChunk30 ++ (baChunk31 ++ baChunk32)))) ++ (((baChunk33 ++ (baChunk34 ++ baChunk35)) ++ (baChunk36 ++ (baChunk37 ++ baChunk38))) ++ ((baChunk39 ++ (baChunk40 ++ baChunk41)) ++ (baChunk42 ++ (baChunk43 ++ baChunk44))))) ++ (((baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49))) ++ ((baChunk50 ++ (baChunk51 ++ baChunk52)) ++ (baChunk53 ++ (baChunk54 ++ baChunk55))))))
+
+theorem forsSlice_size : forsSlice.size = 736 := by
+  unfold forsSlice
+  simp only [ByteArray.size_append, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size]
+
+private def forsPostB0 : ByteArray :=
+  (((baChunk56 ++ baChunk57) ++ (baChunk58 ++ (baChunk59 ++ baChunk60))) ++ ((baChunk61 ++ (baChunk62 ++ baChunk63)) ++ (baChunk64 ++ (baChunk65 ++ baChunk66))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB0_size : forsPostB0.size = 176 := by
+  unfold forsPostB0
+  simp only [ByteArray.size_append, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size]
+
+private def forsPostB1 : ByteArray :=
+  ((((baChunk67 ++ baChunk68) ++ (baChunk69 ++ (baChunk70 ++ baChunk71))) ++ ((baChunk72 ++ (baChunk73 ++ baChunk74)) ++ (baChunk75 ++ (baChunk76 ++ baChunk77)))) ++ (((baChunk78 ++ (baChunk79 ++ baChunk80)) ++ (baChunk81 ++ (baChunk82 ++ baChunk83))) ++ ((baChunk84 ++ (baChunk85 ++ baChunk86)) ++ (baChunk87 ++ (baChunk88 ++ baChunk89)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB1_size : forsPostB1.size = 368 := by
+  unfold forsPostB1
+  simp only [ByteArray.size_append, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size]
+
+private def forsPostB2 : ByteArray :=
+  ((((baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94))) ++ ((baChunk95 ++ (baChunk96 ++ baChunk97)) ++ (baChunk98 ++ (baChunk99 ++ baChunk100)))) ++ (((baChunk101 ++ baChunk102) ++ (baChunk103 ++ (baChunk104 ++ baChunk105))) ++ ((baChunk106 ++ (baChunk107 ++ baChunk108)) ++ (baChunk109 ++ (baChunk110 ++ baChunk111)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB2_size : forsPostB2.size = 352 := by
+  unfold forsPostB2
+  simp only [ByteArray.size_append, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size]
+
+private def forsPostB3 : ByteArray :=
+  ((((baChunk112 ++ baChunk113) ++ (baChunk114 ++ (baChunk115 ++ baChunk116))) ++ ((baChunk117 ++ (baChunk118 ++ baChunk119)) ++ (baChunk120 ++ (baChunk121 ++ baChunk122)))) ++ (((baChunk123 ++ (baChunk124 ++ baChunk125)) ++ (baChunk126 ++ (baChunk127 ++ baChunk128))) ++ ((baChunk129 ++ (baChunk130 ++ baChunk131)) ++ (baChunk132 ++ (baChunk133 ++ baChunk134)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB3_size : forsPostB3.size = 368 := by
+  unfold forsPostB3
+  simp only [ByteArray.size_append, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size]
+
+private def forsPostB4 : ByteArray :=
+  ((((baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139))) ++ ((baChunk140 ++ (baChunk141 ++ baChunk142)) ++ (baChunk143 ++ (baChunk144 ++ baChunk145)))) ++ (((baChunk146 ++ (baChunk147 ++ baChunk148)) ++ (baChunk149 ++ (baChunk150 ++ baChunk151))) ++ ((baChunk152 ++ (baChunk153 ++ baChunk154)) ++ (baChunk155 ++ (baChunk156 ++ baChunk157)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB4_size : forsPostB4.size = 368 := by
+  unfold forsPostB4
+  simp only [ByteArray.size_append, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size]
+
+private def forsPostB5 : ByteArray :=
+  ((((baChunk158 ++ baChunk159) ++ (baChunk160 ++ (baChunk161 ++ baChunk162))) ++ ((baChunk163 ++ (baChunk164 ++ baChunk165)) ++ (baChunk166 ++ (baChunk167 ++ baChunk168)))) ++ (((baChunk169 ++ (baChunk170 ++ baChunk171)) ++ (baChunk172 ++ (baChunk173 ++ baChunk174))) ++ ((baChunk175 ++ (baChunk176 ++ baChunk177)) ++ (baChunk178 ++ (baChunk179 ++ baChunk180)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB5_size : forsPostB5.size = 368 := by
+  unfold forsPostB5
+  simp only [ByteArray.size_append, baChunk158_size, baChunk159_size, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size]
+
+private def forsPostB6 : ByteArray :=
+  ((((baChunk181 ++ baChunk182) ++ (baChunk183 ++ (baChunk184 ++ baChunk185))) ++ ((baChunk186 ++ (baChunk187 ++ baChunk188)) ++ (baChunk189 ++ (baChunk190 ++ baChunk191)))) ++ (((baChunk192 ++ baChunk193) ++ (baChunk194 ++ (baChunk195 ++ baChunk196))) ++ ((baChunk197 ++ (baChunk198 ++ baChunk199)) ++ (baChunk200 ++ (baChunk201 ++ baChunk202)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB6_size : forsPostB6.size = 352 := by
+  unfold forsPostB6
+  simp only [ByteArray.size_append, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size]
+
+private def forsPostB7 : ByteArray :=
+  ((((baChunk203 ++ baChunk204) ++ (baChunk205 ++ (baChunk206 ++ baChunk207))) ++ ((baChunk208 ++ (baChunk209 ++ baChunk210)) ++ (baChunk211 ++ (baChunk212 ++ baChunk213)))) ++ (((baChunk214 ++ (baChunk215 ++ baChunk216)) ++ (baChunk217 ++ (baChunk218 ++ baChunk219))) ++ ((baChunk220 ++ (baChunk221 ++ baChunk222)) ++ (baChunk223 ++ (baChunk224 ++ baChunk225)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB7_size : forsPostB7.size = 368 := by
+  unfold forsPostB7
+  simp only [ByteArray.size_append, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size]
+
+private def forsPostB8 : ByteArray :=
+  ((((baChunk226 ++ baChunk227) ++ (baChunk228 ++ (baChunk229 ++ baChunk230))) ++ ((baChunk231 ++ (baChunk232 ++ baChunk233)) ++ (baChunk234 ++ (baChunk235 ++ baChunk236)))) ++ (((baChunk237 ++ baChunk238) ++ (baChunk239 ++ (baChunk240 ++ baChunk241))) ++ ((baChunk242 ++ (baChunk243 ++ baChunk244)) ++ (baChunk245 ++ (baChunk246 ++ baChunk247)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB8_size : forsPostB8.size = 352 := by
+  unfold forsPostB8
+  simp only [ByteArray.size_append, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size]
+
+private def forsPostB9 : ByteArray :=
+  ((((baChunk248 ++ baChunk249) ++ (baChunk250 ++ (baChunk251 ++ baChunk252))) ++ ((baChunk253 ++ (baChunk254 ++ baChunk255)) ++ (baChunk256 ++ (baChunk257 ++ baChunk258)))) ++ (((baChunk259 ++ (baChunk260 ++ baChunk261)) ++ (baChunk262 ++ (baChunk263 ++ baChunk264))) ++ ((baChunk265 ++ (baChunk266 ++ baChunk267)) ++ (baChunk268 ++ (baChunk269 ++ baChunk270)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB9_size : forsPostB9.size = 368 := by
+  unfold forsPostB9
+  simp only [ByteArray.size_append, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size]
+
+private def forsPostB10 : ByteArray :=
+  ((((baChunk271 ++ baChunk272) ++ (baChunk273 ++ (baChunk274 ++ baChunk275))) ++ ((baChunk276 ++ (baChunk277 ++ baChunk278)) ++ (baChunk279 ++ (baChunk280 ++ baChunk281)))) ++ (((baChunk282 ++ baChunk283) ++ (baChunk284 ++ (baChunk285 ++ baChunk286))) ++ ((baChunk287 ++ (baChunk288 ++ baChunk289)) ++ (baChunk290 ++ (baChunk291 ++ baChunk292)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB10_size : forsPostB10.size = 352 := by
+  unfold forsPostB10
+  simp only [ByteArray.size_append, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size]
+
+private def forsPostB11 : ByteArray :=
+  ((((baChunk293 ++ baChunk294) ++ (baChunk295 ++ (baChunk296 ++ baChunk297))) ++ ((baChunk298 ++ (baChunk299 ++ baChunk300)) ++ (baChunk301 ++ (baChunk302 ++ baChunk303)))) ++ (((baChunk304 ++ (baChunk305 ++ baChunk306)) ++ (baChunk307 ++ (baChunk308 ++ baChunk309))) ++ ((baChunk310 ++ (baChunk311 ++ baChunk312)) ++ (baChunk313 ++ (baChunk314 ++ baChunk315)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB11_size : forsPostB11.size = 368 := by
+  unfold forsPostB11
+  simp only [ByteArray.size_append, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size, baChunk315_size]
+
+private def forsPostB12 : ByteArray :=
+  ((((baChunk316 ++ baChunk317) ++ (baChunk318 ++ (baChunk319 ++ baChunk320))) ++ ((baChunk321 ++ (baChunk322 ++ baChunk323)) ++ (baChunk324 ++ (baChunk325 ++ baChunk326)))) ++ (((baChunk327 ++ (baChunk328 ++ baChunk329)) ++ (baChunk330 ++ (baChunk331 ++ baChunk332))) ++ ((baChunk333 ++ (baChunk334 ++ baChunk335)) ++ (baChunk336 ++ (baChunk337 ++ baChunk338)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB12_size : forsPostB12.size = 368 := by
+  unfold forsPostB12
+  simp only [ByteArray.size_append, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size]
+
+private def forsPostB13 : ByteArray :=
+  ((((baChunk339 ++ baChunk340) ++ (baChunk341 ++ (baChunk342 ++ baChunk343))) ++ ((baChunk344 ++ (baChunk345 ++ baChunk346)) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)))) ++ (((baChunk350 ++ (baChunk351 ++ baChunk352)) ++ (baChunk353 ++ (baChunk354 ++ baChunk355))) ++ ((baChunk356 ++ (baChunk357 ++ baChunk358)) ++ (baChunk359 ++ (baChunk360 ++ baChunk361)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB13_size : forsPostB13.size = 368 := by
+  unfold forsPostB13
+  simp only [ByteArray.size_append, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size]
+
+private def forsPostB14 : ByteArray :=
+  ((((baChunk362 ++ baChunk363) ++ (baChunk364 ++ (baChunk365 ++ baChunk366))) ++ ((baChunk367 ++ (baChunk368 ++ baChunk369)) ++ (baChunk370 ++ (baChunk371 ++ baChunk372)))) ++ (((baChunk373 ++ baChunk374) ++ (baChunk375 ++ (baChunk376 ++ baChunk377))) ++ ((baChunk378 ++ (baChunk379 ++ baChunk380)) ++ (baChunk381 ++ (baChunk382 ++ baChunk383)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB14_size : forsPostB14.size = 352 := by
+  unfold forsPostB14
+  simp only [ByteArray.size_append, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size]
+
+private def forsPostB15 : ByteArray :=
+  ((((baChunk384 ++ baChunk385) ++ (baChunk386 ++ (baChunk387 ++ baChunk388))) ++ ((baChunk389 ++ (baChunk390 ++ baChunk391)) ++ (baChunk392 ++ (baChunk393 ++ baChunk394)))) ++ (((baChunk395 ++ (baChunk396 ++ baChunk397)) ++ (baChunk398 ++ (baChunk399 ++ baChunk400))) ++ ((baChunk401 ++ (baChunk402 ++ baChunk403)) ++ (baChunk404 ++ (baChunk405 ++ baChunk406)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB15_size : forsPostB15.size = 368 := by
+  unfold forsPostB15
+  simp only [ByteArray.size_append, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size]
+
+private def forsPostB16 : ByteArray :=
+  ((((baChunk407 ++ baChunk408) ++ (baChunk409 ++ (baChunk410 ++ baChunk411))) ++ ((baChunk412 ++ (baChunk413 ++ baChunk414)) ++ (baChunk415 ++ (baChunk416 ++ baChunk417)))) ++ (((baChunk418 ++ baChunk419) ++ (baChunk420 ++ (baChunk421 ++ baChunk422))) ++ ((baChunk423 ++ (baChunk424 ++ baChunk425)) ++ (baChunk426 ++ (baChunk427 ++ baChunk428)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB16_size : forsPostB16.size = 352 := by
+  unfold forsPostB16
+  simp only [ByteArray.size_append, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size]
+
+private def forsPostB17 : ByteArray :=
+  ((((baChunk429 ++ baChunk430) ++ (baChunk431 ++ (baChunk432 ++ baChunk433))) ++ ((baChunk434 ++ (baChunk435 ++ baChunk436)) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)))) ++ (((baChunk440 ++ (baChunk441 ++ baChunk442)) ++ (baChunk443 ++ (baChunk444 ++ baChunk445))) ++ ((baChunk446 ++ (baChunk447 ++ baChunk448)) ++ (baChunk449 ++ (baChunk450 ++ baChunk451)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB17_size : forsPostB17.size = 368 := by
+  unfold forsPostB17
+  simp only [ByteArray.size_append, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size]
+
+private def forsPostB18 : ByteArray :=
+  ((((baChunk452 ++ baChunk453) ++ (baChunk454 ++ (baChunk455 ++ baChunk456))) ++ ((baChunk457 ++ (baChunk458 ++ baChunk459)) ++ (baChunk460 ++ (baChunk461 ++ baChunk462)))) ++ (((baChunk463 ++ baChunk464) ++ (baChunk465 ++ (baChunk466 ++ baChunk467))) ++ ((baChunk468 ++ (baChunk469 ++ baChunk470)) ++ (baChunk471 ++ (baChunk472 ++ baChunk473)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB18_size : forsPostB18.size = 352 := by
+  unfold forsPostB18
+  simp only [ByteArray.size_append, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size]
+
+private def forsPostB19 : ByteArray :=
+  ((((baChunk474 ++ baChunk475) ++ (baChunk476 ++ (baChunk477 ++ baChunk478))) ++ ((baChunk479 ++ (baChunk480 ++ baChunk481)) ++ (baChunk482 ++ (baChunk483 ++ baChunk484)))) ++ (((baChunk485 ++ (baChunk486 ++ baChunk487)) ++ (baChunk488 ++ (baChunk489 ++ baChunk490))) ++ ((baChunk491 ++ (baChunk492 ++ baChunk493)) ++ (baChunk494 ++ (baChunk495 ++ baChunk496)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB19_size : forsPostB19.size = 368 := by
+  unfold forsPostB19
+  simp only [ByteArray.size_append, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size, baChunk495_size, baChunk496_size]
+
+private def forsPostB20 : ByteArray :=
+  ((((baChunk497 ++ baChunk498) ++ (baChunk499 ++ (baChunk500 ++ baChunk501))) ++ ((baChunk502 ++ (baChunk503 ++ baChunk504)) ++ (baChunk505 ++ (baChunk506 ++ baChunk507)))) ++ (((baChunk508 ++ (baChunk509 ++ baChunk510)) ++ (baChunk511 ++ (baChunk512 ++ baChunk513))) ++ ((baChunk514 ++ (baChunk515 ++ baChunk516)) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB20_size : forsPostB20.size = 368 := by
+  unfold forsPostB20
+  simp only [ByteArray.size_append, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size]
+
+private def forsPostB21 : ByteArray :=
+  ((((baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524))) ++ ((baChunk525 ++ (baChunk526 ++ baChunk527)) ++ (baChunk528 ++ (baChunk529 ++ baChunk530)))) ++ (((baChunk531 ++ (baChunk532 ++ baChunk533)) ++ (baChunk534 ++ (baChunk535 ++ baChunk536))) ++ ((baChunk537 ++ (baChunk538 ++ baChunk539)) ++ (baChunk540 ++ (baChunk541 ++ baChunk542)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB21_size : forsPostB21.size = 368 := by
+  unfold forsPostB21
+  simp only [ByteArray.size_append, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size]
+
+private def forsPostB22 : ByteArray :=
+  ((((baChunk543 ++ baChunk544) ++ (baChunk545 ++ (baChunk546 ++ baChunk547))) ++ ((baChunk548 ++ (baChunk549 ++ baChunk550)) ++ (baChunk551 ++ (baChunk552 ++ baChunk553)))) ++ (((baChunk554 ++ baChunk555) ++ (baChunk556 ++ (baChunk557 ++ baChunk558))) ++ ((baChunk559 ++ (baChunk560 ++ baChunk561)) ++ (baChunk562 ++ (baChunk563 ++ baChunk564)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB22_size : forsPostB22.size = 352 := by
+  unfold forsPostB22
+  simp only [ByteArray.size_append, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size]
+
+private def forsPostB23 : ByteArray :=
+  ((((baChunk565 ++ baChunk566) ++ (baChunk567 ++ (baChunk568 ++ baChunk569))) ++ ((baChunk570 ++ (baChunk571 ++ baChunk572)) ++ (baChunk573 ++ (baChunk574 ++ baChunk575)))) ++ (((baChunk576 ++ (baChunk577 ++ baChunk578)) ++ (baChunk579 ++ (baChunk580 ++ baChunk581))) ++ ((baChunk582 ++ (baChunk583 ++ baChunk584)) ++ (baChunk585 ++ (baChunk586 ++ baChunk587)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB23_size : forsPostB23.size = 368 := by
+  unfold forsPostB23
+  simp only [ByteArray.size_append, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size]
+
+private def forsPostB24 : ByteArray :=
+  ((((baChunk588 ++ baChunk589) ++ (baChunk590 ++ (baChunk591 ++ baChunk592))) ++ ((baChunk593 ++ (baChunk594 ++ baChunk595)) ++ (baChunk596 ++ (baChunk597 ++ baChunk598)))) ++ (((baChunk599 ++ baChunk600) ++ (baChunk601 ++ (baChunk602 ++ baChunk603))) ++ ((baChunk604 ++ (baChunk605 ++ baChunk606)) ++ (baChunk607 ++ (baChunk608 ++ baChunk609)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB24_size : forsPostB24.size = 352 := by
+  unfold forsPostB24
+  simp only [ByteArray.size_append, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size]
+
+private def forsPostB25 : ByteArray :=
+  ((((baChunk610 ++ baChunk611) ++ (baChunk612 ++ (baChunk613 ++ baChunk614))) ++ ((baChunk615 ++ (baChunk616 ++ baChunk617)) ++ (baChunk618 ++ (baChunk619 ++ baChunk620)))) ++ (((baChunk621 ++ (baChunk622 ++ baChunk623)) ++ (baChunk624 ++ (baChunk625 ++ baChunk626))) ++ ((baChunk627 ++ (baChunk628 ++ baChunk629)) ++ (baChunk630 ++ (baChunk631 ++ baChunk632)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB25_size : forsPostB25.size = 368 := by
+  unfold forsPostB25
+  simp only [ByteArray.size_append, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size]
+
+private def forsPostB26 : ByteArray :=
+  ((((baChunk633 ++ baChunk634) ++ (baChunk635 ++ (baChunk636 ++ baChunk637))) ++ ((baChunk638 ++ (baChunk639 ++ baChunk640)) ++ (baChunk641 ++ (baChunk642 ++ baChunk643)))) ++ (((baChunk644 ++ baChunk645) ++ (baChunk646 ++ (baChunk647 ++ baChunk648))) ++ ((baChunk649 ++ (baChunk650 ++ baChunk651)) ++ (baChunk652 ++ (baChunk653 ++ baChunk654)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB26_size : forsPostB26.size = 352 := by
+  unfold forsPostB26
+  simp only [ByteArray.size_append, baChunk633_size, baChunk634_size, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size, baChunk653_size, baChunk654_size]
+
+private def forsPostB27 : ByteArray :=
+  ((((baChunk655 ++ baChunk656) ++ (baChunk657 ++ (baChunk658 ++ baChunk659))) ++ ((baChunk660 ++ (baChunk661 ++ baChunk662)) ++ (baChunk663 ++ (baChunk664 ++ baChunk665)))) ++ (((baChunk666 ++ (baChunk667 ++ baChunk668)) ++ (baChunk669 ++ (baChunk670 ++ baChunk671))) ++ ((baChunk672 ++ (baChunk673 ++ baChunk674)) ++ (baChunk675 ++ (baChunk676 ++ baChunk677)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB27_size : forsPostB27.size = 368 := by
+  unfold forsPostB27
+  simp only [ByteArray.size_append, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size]
+
+private def forsPostB28 : ByteArray :=
+  ((((baChunk678 ++ baChunk679) ++ (baChunk680 ++ (baChunk681 ++ baChunk682))) ++ ((baChunk683 ++ (baChunk684 ++ baChunk685)) ++ (baChunk686 ++ (baChunk687 ++ baChunk688)))) ++ (((baChunk689 ++ (baChunk690 ++ baChunk691)) ++ (baChunk692 ++ (baChunk693 ++ baChunk694))) ++ ((baChunk695 ++ (baChunk696 ++ baChunk697)) ++ (baChunk698 ++ (baChunk699 ++ baChunk700)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB28_size : forsPostB28.size = 368 := by
+  unfold forsPostB28
+  simp only [ByteArray.size_append, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size, baChunk686_size, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size]
+
+private def forsPostB29 : ByteArray :=
+  ((((baChunk701 ++ baChunk702) ++ (baChunk703 ++ (baChunk704 ++ baChunk705))) ++ ((baChunk706 ++ (baChunk707 ++ baChunk708)) ++ (baChunk709 ++ (baChunk710 ++ baChunk711)))) ++ (((baChunk712 ++ (baChunk713 ++ baChunk714)) ++ (baChunk715 ++ (baChunk716 ++ baChunk717))) ++ ((baChunk718 ++ (baChunk719 ++ baChunk720)) ++ (baChunk721 ++ (baChunk722 ++ baChunk723)))))
+
+set_option maxRecDepth 8000 in
+private theorem forsPostB29_size : forsPostB29.size = 366 := by
+  unfold forsPostB29
+  simp only [ByteArray.size_append, baChunk701_size, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size, baChunk713_size, baChunk714_size, baChunk715_size, baChunk716_size, baChunk717_size, baChunk718_size, baChunk719_size, baChunk720_size, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def forsPost : ByteArray :=
+  (((((forsPostB0 ++ forsPostB1) ++ (forsPostB2 ++ forsPostB3)) ++ ((forsPostB4 ++ forsPostB5) ++ (forsPostB6 ++ forsPostB7))) ++ (((forsPostB8 ++ forsPostB9) ++ (forsPostB10 ++ forsPostB11)) ++ ((forsPostB12 ++ forsPostB13) ++ (forsPostB14 ++ forsPostB15)))) ++ ((((forsPostB16 ++ forsPostB17) ++ (forsPostB18 ++ forsPostB19)) ++ ((forsPostB20 ++ forsPostB21) ++ (forsPostB22 ++ forsPostB23))) ++ (((forsPostB24 ++ forsPostB25) ++ (forsPostB26 ++ forsPostB27)) ++ (forsPostB28 ++ forsPostB29))))
+
+theorem forsPost_size : forsPost.size = 10686 := by
+  unfold forsPost
+  simp only [ByteArray.size_append, forsPostB0_size, forsPostB1_size, forsPostB2_size, forsPostB3_size, forsPostB4_size, forsPostB5_size, forsPostB6_size, forsPostB7_size, forsPostB8_size, forsPostB9_size, forsPostB10_size, forsPostB11_size, forsPostB12_size, forsPostB13_size, forsPostB14_size, forsPostB15_size, forsPostB16_size, forsPostB17_size, forsPostB18_size, forsPostB19_size, forsPostB20_size, forsPostB21_size, forsPostB22_size, forsPostB23_size, forsPostB24_size, forsPostB25_size, forsPostB26_size, forsPostB27_size, forsPostB28_size, forsPostB29_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_fors_append :
+    deployedBytecode = forsPre ++ forsSlice ++ forsPost := by
+  unfold deployedBytecode forsPre forsSlice forsPost forsPostB0 forsPostB1 forsPostB2 forsPostB3 forsPostB4 forsPostB5 forsPostB6 forsPostB7 forsPostB8 forsPostB9 forsPostB10 forsPostB11 forsPostB12 forsPostB13 forsPostB14 forsPostB15 forsPostB16 forsPostB17 forsPostB18 forsPostB19 forsPostB20 forsPostB21 forsPostB22 forsPostB23 forsPostB24 forsPostB25 forsPostB26 forsPostB27 forsPostB28 forsPostB29
+  simp only [ByteArray.append_assoc]
+
+def forsSliceLit : ByteArray := ⟨#[
+    0x01, 0x93, 0x61, 0x28, 0xdb, 0x56, 0x5b, 0x5f, 0x80, 0xfd, 0x5b, 0x60, 0x12, 0x64, 0x0a, 0x00,
+    0x00, 0x00, 0x00, 0x93, 0x80, 0x35, 0x60, 0x28, 0x52, 0x82, 0x84, 0x17, 0x60, 0x08, 0x52, 0x81,
+    0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x01, 0x85, 0x16, 0x1a, 0x60, 0x3a, 0x5f, 0x20, 0x81, 0x52, 0x81, 0x83, 0x01, 0x90,
+    0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x81, 0x1c, 0x64, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52,
+    0x60, 0x24, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x02,
+    0x1c, 0x64, 0x02, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a,
+    0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x36, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81,
+    0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x01, 0x85, 0x60, 0x03, 0x1c, 0x64, 0x03, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17,
+    0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x48, 0x83, 0x01,
+    0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x04, 0x1c, 0x64, 0x04, 0x00,
+    0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20,
+    0x81, 0x52, 0x60, 0x5a, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85,
+    0x60, 0x05, 0x1c, 0x64, 0x05, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52,
+    0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x6c, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03,
+    0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x06, 0x1c, 0x64, 0x06, 0x00, 0x00, 0x00, 0x00, 0x81,
+    0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x7e,
+    0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x07, 0x1c, 0x64,
+    0x07, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c,
+    0x5f, 0x20, 0x81, 0x52, 0x60, 0x90, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28,
+    0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x01, 0x85, 0x60, 0x08, 0x1c, 0x64, 0x08, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60,
+    0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0xa2, 0x83, 0x01, 0x90, 0x60,
+    0x62, 0x03, 0x37, 0x60, 0xb4, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x09, 0x1c, 0x64, 0x09, 0x00, 0x00,
+    0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x91, 0x60, 0x4c, 0x5f, 0x20,
+    0x83, 0x52, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x60, 0x0a, 0x1c, 0x17, 0x17, 0x60, 0x08, 0x52,
+    0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0xb0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]⟩
+
+set_option maxRecDepth 20000 in
+theorem forsSlice_eq_lit : forsSlice = forsSliceLit := by
+  rfl
+
+
+theorem deployedBytecode_fors_split :
+    deployedBytecode = forsPre ++ forsSliceLit ++ forsPost ∧ forsPre.size = 160 := by
+  refine ⟨?_, forsPre_size⟩
+  rw [← forsSlice_eq_lit]
+  exact deployedBytecode_eq_fors_append
+
+
+
+
+private def funVerifyPreB0 : ByteArray :=
+  ((((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4))) ++ ((baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9)))) ++ (((baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14))) ++ ((baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19))))) ++ ((((baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24))) ++ ((baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29)))) ++ (((baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34))) ++ ((baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39)))))) ++ (((((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44))) ++ ((baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49)))) ++ (((baChunk50 ++ baChunk51) ++ (baChunk52 ++ (baChunk53 ++ baChunk54))) ++ ((baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59))))) ++ ((((baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64))) ++ ((baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69)))) ++ (((baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74))) ++ ((baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79)))))))
+
+private theorem funVerifyPreB0_size : funVerifyPreB0.size = 1280 := by
+  unfold funVerifyPreB0
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size]
+
+private def funVerifyPreB1 : ByteArray :=
+  ((((((baChunk80 ++ baChunk81) ++ (baChunk82 ++ (baChunk83 ++ baChunk84))) ++ ((baChunk85 ++ baChunk86) ++ (baChunk87 ++ (baChunk88 ++ baChunk89)))) ++ (((baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94))) ++ ((baChunk95 ++ baChunk96) ++ (baChunk97 ++ (baChunk98 ++ baChunk99))))) ++ ((((baChunk100 ++ baChunk101) ++ (baChunk102 ++ (baChunk103 ++ baChunk104))) ++ ((baChunk105 ++ baChunk106) ++ (baChunk107 ++ (baChunk108 ++ baChunk109)))) ++ (((baChunk110 ++ baChunk111) ++ (baChunk112 ++ (baChunk113 ++ baChunk114))) ++ ((baChunk115 ++ baChunk116) ++ (baChunk117 ++ (baChunk118 ++ baChunk119)))))) ++ (((((baChunk120 ++ baChunk121) ++ (baChunk122 ++ (baChunk123 ++ baChunk124))) ++ ((baChunk125 ++ baChunk126) ++ (baChunk127 ++ (baChunk128 ++ baChunk129)))) ++ (((baChunk130 ++ baChunk131) ++ (baChunk132 ++ (baChunk133 ++ baChunk134))) ++ ((baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139))))) ++ ((((baChunk140 ++ baChunk141) ++ (baChunk142 ++ (baChunk143 ++ baChunk144))) ++ ((baChunk145 ++ baChunk146) ++ (baChunk147 ++ (baChunk148 ++ baChunk149)))) ++ (((baChunk150 ++ baChunk151) ++ (baChunk152 ++ (baChunk153 ++ baChunk154))) ++ ((baChunk155 ++ baChunk156) ++ (baChunk157 ++ (baChunk158 ++ baChunk159)))))))
+
+private theorem funVerifyPreB1_size : funVerifyPreB1.size = 1280 := by
+  unfold funVerifyPreB1
+  simp only [ByteArray.size_append, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size]
+
+private def funVerifyPreB2 : ByteArray :=
+  ((((((baChunk160 ++ baChunk161) ++ (baChunk162 ++ (baChunk163 ++ baChunk164))) ++ ((baChunk165 ++ baChunk166) ++ (baChunk167 ++ (baChunk168 ++ baChunk169)))) ++ (((baChunk170 ++ baChunk171) ++ (baChunk172 ++ (baChunk173 ++ baChunk174))) ++ ((baChunk175 ++ baChunk176) ++ (baChunk177 ++ (baChunk178 ++ baChunk179))))) ++ ((((baChunk180 ++ baChunk181) ++ (baChunk182 ++ (baChunk183 ++ baChunk184))) ++ ((baChunk185 ++ baChunk186) ++ (baChunk187 ++ (baChunk188 ++ baChunk189)))) ++ (((baChunk190 ++ baChunk191) ++ (baChunk192 ++ (baChunk193 ++ baChunk194))) ++ ((baChunk195 ++ baChunk196) ++ (baChunk197 ++ (baChunk198 ++ baChunk199)))))) ++ (((((baChunk200 ++ baChunk201) ++ (baChunk202 ++ (baChunk203 ++ baChunk204))) ++ ((baChunk205 ++ baChunk206) ++ (baChunk207 ++ (baChunk208 ++ baChunk209)))) ++ (((baChunk210 ++ baChunk211) ++ (baChunk212 ++ (baChunk213 ++ baChunk214))) ++ ((baChunk215 ++ baChunk216) ++ (baChunk217 ++ (baChunk218 ++ baChunk219))))) ++ ((((baChunk220 ++ baChunk221) ++ (baChunk222 ++ (baChunk223 ++ baChunk224))) ++ ((baChunk225 ++ baChunk226) ++ (baChunk227 ++ (baChunk228 ++ baChunk229)))) ++ (((baChunk230 ++ baChunk231) ++ (baChunk232 ++ (baChunk233 ++ baChunk234))) ++ ((baChunk235 ++ baChunk236) ++ (baChunk237 ++ (baChunk238 ++ baChunk239)))))))
+
+private theorem funVerifyPreB2_size : funVerifyPreB2.size = 1280 := by
+  unfold funVerifyPreB2
+  simp only [ByteArray.size_append, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size]
+
+private def funVerifyPreB3 : ByteArray :=
+  ((((((baChunk240 ++ baChunk241) ++ (baChunk242 ++ (baChunk243 ++ baChunk244))) ++ ((baChunk245 ++ baChunk246) ++ (baChunk247 ++ (baChunk248 ++ baChunk249)))) ++ (((baChunk250 ++ baChunk251) ++ (baChunk252 ++ (baChunk253 ++ baChunk254))) ++ ((baChunk255 ++ baChunk256) ++ (baChunk257 ++ (baChunk258 ++ baChunk259))))) ++ ((((baChunk260 ++ baChunk261) ++ (baChunk262 ++ (baChunk263 ++ baChunk264))) ++ ((baChunk265 ++ baChunk266) ++ (baChunk267 ++ (baChunk268 ++ baChunk269)))) ++ (((baChunk270 ++ baChunk271) ++ (baChunk272 ++ (baChunk273 ++ baChunk274))) ++ ((baChunk275 ++ baChunk276) ++ (baChunk277 ++ (baChunk278 ++ baChunk279)))))) ++ (((((baChunk280 ++ baChunk281) ++ (baChunk282 ++ (baChunk283 ++ baChunk284))) ++ ((baChunk285 ++ baChunk286) ++ (baChunk287 ++ (baChunk288 ++ baChunk289)))) ++ (((baChunk290 ++ baChunk291) ++ (baChunk292 ++ (baChunk293 ++ baChunk294))) ++ ((baChunk295 ++ baChunk296) ++ (baChunk297 ++ (baChunk298 ++ baChunk299))))) ++ ((((baChunk300 ++ baChunk301) ++ (baChunk302 ++ (baChunk303 ++ baChunk304))) ++ ((baChunk305 ++ baChunk306) ++ (baChunk307 ++ (baChunk308 ++ baChunk309)))) ++ (((baChunk310 ++ baChunk311) ++ (baChunk312 ++ (baChunk313 ++ baChunk314))) ++ ((baChunk315 ++ baChunk316) ++ (baChunk317 ++ (baChunk318 ++ baChunk319)))))))
+
+private theorem funVerifyPreB3_size : funVerifyPreB3.size = 1280 := by
+  unfold funVerifyPreB3
+  simp only [ByteArray.size_append, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size]
+
+private def funVerifyPreB4 : ByteArray :=
+  ((((((baChunk320 ++ baChunk321) ++ (baChunk322 ++ (baChunk323 ++ baChunk324))) ++ ((baChunk325 ++ baChunk326) ++ (baChunk327 ++ (baChunk328 ++ baChunk329)))) ++ (((baChunk330 ++ baChunk331) ++ (baChunk332 ++ (baChunk333 ++ baChunk334))) ++ ((baChunk335 ++ baChunk336) ++ (baChunk337 ++ (baChunk338 ++ baChunk339))))) ++ ((((baChunk340 ++ baChunk341) ++ (baChunk342 ++ (baChunk343 ++ baChunk344))) ++ ((baChunk345 ++ baChunk346) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)))) ++ (((baChunk350 ++ baChunk351) ++ (baChunk352 ++ (baChunk353 ++ baChunk354))) ++ ((baChunk355 ++ baChunk356) ++ (baChunk357 ++ (baChunk358 ++ baChunk359)))))) ++ (((((baChunk360 ++ baChunk361) ++ (baChunk362 ++ (baChunk363 ++ baChunk364))) ++ ((baChunk365 ++ baChunk366) ++ (baChunk367 ++ (baChunk368 ++ baChunk369)))) ++ (((baChunk370 ++ baChunk371) ++ (baChunk372 ++ (baChunk373 ++ baChunk374))) ++ ((baChunk375 ++ baChunk376) ++ (baChunk377 ++ (baChunk378 ++ baChunk379))))) ++ ((((baChunk380 ++ baChunk381) ++ (baChunk382 ++ (baChunk383 ++ baChunk384))) ++ ((baChunk385 ++ baChunk386) ++ (baChunk387 ++ (baChunk388 ++ baChunk389)))) ++ (((baChunk390 ++ baChunk391) ++ (baChunk392 ++ (baChunk393 ++ baChunk394))) ++ ((baChunk395 ++ baChunk396) ++ (baChunk397 ++ (baChunk398 ++ baChunk399)))))))
+
+private theorem funVerifyPreB4_size : funVerifyPreB4.size = 1280 := by
+  unfold funVerifyPreB4
+  simp only [ByteArray.size_append, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size]
+
+private def funVerifyPreB5 : ByteArray :=
+  ((((((baChunk400 ++ baChunk401) ++ (baChunk402 ++ (baChunk403 ++ baChunk404))) ++ ((baChunk405 ++ baChunk406) ++ (baChunk407 ++ (baChunk408 ++ baChunk409)))) ++ (((baChunk410 ++ baChunk411) ++ (baChunk412 ++ (baChunk413 ++ baChunk414))) ++ ((baChunk415 ++ baChunk416) ++ (baChunk417 ++ (baChunk418 ++ baChunk419))))) ++ ((((baChunk420 ++ baChunk421) ++ (baChunk422 ++ (baChunk423 ++ baChunk424))) ++ ((baChunk425 ++ baChunk426) ++ (baChunk427 ++ (baChunk428 ++ baChunk429)))) ++ (((baChunk430 ++ baChunk431) ++ (baChunk432 ++ (baChunk433 ++ baChunk434))) ++ ((baChunk435 ++ baChunk436) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)))))) ++ (((((baChunk440 ++ baChunk441) ++ (baChunk442 ++ (baChunk443 ++ baChunk444))) ++ ((baChunk445 ++ baChunk446) ++ (baChunk447 ++ (baChunk448 ++ baChunk449)))) ++ (((baChunk450 ++ baChunk451) ++ (baChunk452 ++ (baChunk453 ++ baChunk454))) ++ ((baChunk455 ++ baChunk456) ++ (baChunk457 ++ (baChunk458 ++ baChunk459))))) ++ ((((baChunk460 ++ baChunk461) ++ (baChunk462 ++ (baChunk463 ++ baChunk464))) ++ ((baChunk465 ++ baChunk466) ++ (baChunk467 ++ (baChunk468 ++ baChunk469)))) ++ (((baChunk470 ++ baChunk471) ++ (baChunk472 ++ (baChunk473 ++ baChunk474))) ++ ((baChunk475 ++ baChunk476) ++ (baChunk477 ++ (baChunk478 ++ baChunk479)))))))
+
+private theorem funVerifyPreB5_size : funVerifyPreB5.size = 1280 := by
+  unfold funVerifyPreB5
+  simp only [ByteArray.size_append, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size]
+
+private def funVerifyPreB6 : ByteArray :=
+  ((((((baChunk480 ++ baChunk481) ++ (baChunk482 ++ (baChunk483 ++ baChunk484))) ++ ((baChunk485 ++ baChunk486) ++ (baChunk487 ++ (baChunk488 ++ baChunk489)))) ++ (((baChunk490 ++ baChunk491) ++ (baChunk492 ++ (baChunk493 ++ baChunk494))) ++ ((baChunk495 ++ baChunk496) ++ (baChunk497 ++ (baChunk498 ++ baChunk499))))) ++ ((((baChunk500 ++ baChunk501) ++ (baChunk502 ++ (baChunk503 ++ baChunk504))) ++ ((baChunk505 ++ baChunk506) ++ (baChunk507 ++ (baChunk508 ++ baChunk509)))) ++ (((baChunk510 ++ baChunk511) ++ (baChunk512 ++ (baChunk513 ++ baChunk514))) ++ ((baChunk515 ++ baChunk516) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)))))) ++ (((((baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524))) ++ ((baChunk525 ++ baChunk526) ++ (baChunk527 ++ (baChunk528 ++ baChunk529)))) ++ (((baChunk530 ++ baChunk531) ++ (baChunk532 ++ (baChunk533 ++ baChunk534))) ++ ((baChunk535 ++ baChunk536) ++ (baChunk537 ++ (baChunk538 ++ baChunk539))))) ++ ((((baChunk540 ++ baChunk541) ++ (baChunk542 ++ (baChunk543 ++ baChunk544))) ++ ((baChunk545 ++ baChunk546) ++ (baChunk547 ++ (baChunk548 ++ baChunk549)))) ++ (((baChunk550 ++ baChunk551) ++ (baChunk552 ++ (baChunk553 ++ baChunk554))) ++ ((baChunk555 ++ baChunk556) ++ (baChunk557 ++ (baChunk558 ++ baChunk559)))))))
+
+private theorem funVerifyPreB6_size : funVerifyPreB6.size = 1280 := by
+  unfold funVerifyPreB6
+  simp only [ByteArray.size_append, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size]
+
+private def funVerifyPreB7 : ByteArray :=
+  ((((((baChunk560 ++ baChunk561) ++ (baChunk562 ++ (baChunk563 ++ baChunk564))) ++ ((baChunk565 ++ baChunk566) ++ (baChunk567 ++ (baChunk568 ++ baChunk569)))) ++ (((baChunk570 ++ baChunk571) ++ (baChunk572 ++ (baChunk573 ++ baChunk574))) ++ ((baChunk575 ++ baChunk576) ++ (baChunk577 ++ (baChunk578 ++ baChunk579))))) ++ ((((baChunk580 ++ baChunk581) ++ (baChunk582 ++ (baChunk583 ++ baChunk584))) ++ ((baChunk585 ++ baChunk586) ++ (baChunk587 ++ (baChunk588 ++ baChunk589)))) ++ (((baChunk590 ++ baChunk591) ++ (baChunk592 ++ (baChunk593 ++ baChunk594))) ++ ((baChunk595 ++ baChunk596) ++ (baChunk597 ++ (baChunk598 ++ baChunk599)))))) ++ (((((baChunk600 ++ baChunk601) ++ (baChunk602 ++ (baChunk603 ++ baChunk604))) ++ ((baChunk605 ++ baChunk606) ++ (baChunk607 ++ (baChunk608 ++ baChunk609)))) ++ (((baChunk610 ++ baChunk611) ++ (baChunk612 ++ (baChunk613 ++ baChunk614))) ++ ((baChunk615 ++ baChunk616) ++ (baChunk617 ++ (baChunk618 ++ baChunk619))))) ++ ((((baChunk620 ++ baChunk621) ++ (baChunk622 ++ (baChunk623 ++ baChunk624))) ++ ((baChunk625 ++ baChunk626) ++ (baChunk627 ++ (baChunk628 ++ baChunk629)))) ++ (((baChunk630 ++ baChunk631) ++ (baChunk632 ++ (baChunk633 ++ baChunk634))) ++ ((baChunk635 ++ baChunk636) ++ (baChunk637 ++ (baChunk638 ++ baChunk639)))))))
+
+private theorem funVerifyPreB7_size : funVerifyPreB7.size = 1280 := by
+  unfold funVerifyPreB7
+  simp only [ByteArray.size_append, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size, baChunk633_size, baChunk634_size, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size]
+
+private def funVerifyPreB8 : ByteArray :=
+  (((baChunk640 ++ (baChunk641 ++ baChunk642)) ++ (baChunk643 ++ (baChunk644 ++ baChunk645))) ++ ((baChunk646 ++ (baChunk647 ++ baChunk648)) ++ ((baChunk649 ++ baChunk650) ++ (baChunk651 ++ baChunk652))))
+
+private theorem funVerifyPreB8_size : funVerifyPreB8.size = 208 := by
+  unfold funVerifyPreB8
+  simp only [ByteArray.size_append, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size]
+
+def funVerifyPre : ByteArray :=
+  (((funVerifyPreB0 ++ funVerifyPreB1) ++ (funVerifyPreB2 ++ funVerifyPreB3)) ++ ((funVerifyPreB4 ++ funVerifyPreB5) ++ (funVerifyPreB6 ++ (funVerifyPreB7 ++ funVerifyPreB8))))
+
+theorem funVerifyPre_size : funVerifyPre.size = 10448 := by
+  unfold funVerifyPre
+  simp only [ByteArray.size_append, funVerifyPreB0_size, funVerifyPreB1_size, funVerifyPreB2_size, funVerifyPreB3_size, funVerifyPreB4_size, funVerifyPreB5_size, funVerifyPreB6_size, funVerifyPreB7_size, funVerifyPreB8_size]
+
+private def funVerifySliceB0 : ByteArray :=
+  (((((baChunk653 ++ baChunk654) ++ (baChunk655 ++ baChunk656)) ++ ((baChunk657 ++ baChunk658) ++ (baChunk659 ++ baChunk660))) ++ (((baChunk661 ++ baChunk662) ++ (baChunk663 ++ baChunk664)) ++ ((baChunk665 ++ baChunk666) ++ (baChunk667 ++ (baChunk668 ++ baChunk669))))) ++ ((((baChunk670 ++ baChunk671) ++ (baChunk672 ++ baChunk673)) ++ ((baChunk674 ++ baChunk675) ++ (baChunk676 ++ baChunk677))) ++ (((baChunk678 ++ baChunk679) ++ (baChunk680 ++ baChunk681)) ++ ((baChunk682 ++ baChunk683) ++ (baChunk684 ++ (baChunk685 ++ baChunk686))))))
+
+private theorem funVerifySliceB0_size : funVerifySliceB0.size = 544 := by
+  unfold funVerifySliceB0
+  simp only [ByteArray.size_append, baChunk653_size, baChunk654_size, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size, baChunk686_size]
+
+private def funVerifySliceB1 : ByteArray :=
+  (((((baChunk687 ++ baChunk688) ++ (baChunk689 ++ baChunk690)) ++ ((baChunk691 ++ baChunk692) ++ (baChunk693 ++ baChunk694))) ++ (((baChunk695 ++ baChunk696) ++ (baChunk697 ++ baChunk698)) ++ ((baChunk699 ++ baChunk700) ++ (baChunk701 ++ (baChunk702 ++ baChunk703))))) ++ ((((baChunk704 ++ baChunk705) ++ (baChunk706 ++ baChunk707)) ++ ((baChunk708 ++ baChunk709) ++ (baChunk710 ++ baChunk711))) ++ (((baChunk712 ++ baChunk713) ++ (baChunk714 ++ baChunk715)) ++ ((baChunk716 ++ baChunk717) ++ (baChunk718 ++ (baChunk719 ++ baChunk720))))))
+
+private theorem funVerifySliceB1_size : funVerifySliceB1.size = 544 := by
+  unfold funVerifySliceB1
+  simp only [ByteArray.size_append, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size, baChunk701_size, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size, baChunk713_size, baChunk714_size, baChunk715_size, baChunk716_size, baChunk717_size, baChunk718_size, baChunk719_size, baChunk720_size]
+
+def funVerifySlice : ByteArray :=
+  (funVerifySliceB0 ++ funVerifySliceB1)
+
+theorem funVerifySlice_size : funVerifySlice.size = 1088 := by
+  unfold funVerifySlice
+  simp only [ByteArray.size_append, funVerifySliceB0_size, funVerifySliceB1_size]
+
+private def funVerifyPostB0 : ByteArray :=
+  (baChunk721 ++ (baChunk722 ++ baChunk723))
+
+private theorem funVerifyPostB0_size : funVerifyPostB0.size = 46 := by
+  unfold funVerifyPostB0
+  simp only [ByteArray.size_append, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def funVerifyPost : ByteArray :=
+  funVerifyPostB0
+
+theorem funVerifyPost_size : funVerifyPost.size = 46 := by
+  unfold funVerifyPost
+  simp only [funVerifyPostB0_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_funVerify_append :
+    deployedBytecode = funVerifyPre ++ funVerifySlice ++ funVerifyPost := by
+  unfold deployedBytecode funVerifyPre funVerifySlice funVerifyPost funVerifyPreB0 funVerifyPreB1 funVerifyPreB2 funVerifyPreB3 funVerifyPreB4 funVerifyPreB5 funVerifyPreB6 funVerifyPreB7 funVerifyPreB8 funVerifySliceB0 funVerifySliceB1 funVerifyPostB0
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 1088-byte `ByteArray` for `baChunk653..baChunk720` (O(1) kernel lookup, 0 `toUTF8`). -/
+def funVerifySliceLit : ByteArray := ⟨#[
+    0x17, 0x17, 0x60, 0x08, 0x52, 0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x91, 0x90, 0x93, 0x92,
+    0x94, 0x61, 0x16, 0x0e, 0x03, 0x61, 0x2d, 0x00, 0x57, 0x82, 0x35, 0x5f, 0x52, 0x81, 0x60, 0x12,
+    0x52, 0x83, 0x60, 0x24, 0x52, 0x7e, 0x28, 0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e,
+    0x43, 0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x35, 0x2e, 0x35, 0x2e, 0x31, 0x38, 0x3a, 0x6b,
+    0x31, 0x36, 0x61, 0x31, 0x30, 0x60, 0x36, 0x52, 0x7f, 0x4e, 0x43, 0x53, 0x3a, 0x6e, 0x31, 0x38,
+    0x3a, 0x68, 0x35, 0x2e, 0x35, 0x2e, 0x31, 0x38, 0x3a, 0x6b, 0x31, 0x36, 0x61, 0x31, 0x30, 0x77,
+    0x31, 0x36, 0x76, 0x33, 0x36, 0x54, 0x33, 0x34, 0x30, 0x60, 0x40, 0x52, 0x60, 0x60, 0x52, 0x83,
+    0x60, 0x80, 0x52, 0x60, 0x84, 0x5f, 0x20, 0x91, 0x81, 0x5f, 0x52, 0x7f, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x82, 0x60, 0x40, 0x1b,
+    0x16, 0x90, 0x6f, 0x7f, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x84, 0x60, 0x20, 0x1b, 0x16, 0x82, 0x17, 0x83, 0x60, 0x60, 0x52, 0x61, 0x2b,
+    0xa1, 0x68, 0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x86, 0x16, 0x82, 0x17, 0x6c,
+    0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x17, 0x60,
+    0x68, 0x52, 0x61, 0x2b, 0x8c, 0x6c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x82, 0x17, 0x61, 0x29, 0xd5, 0x60, 0x12, 0x87, 0x01, 0x82, 0x8b, 0x60, 0xf6,
+    0x1c, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x60, 0x88, 0x52, 0x61, 0x29, 0xf1, 0x60, 0xd8, 0x87, 0x01,
+    0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0xec, 0x1c, 0x16, 0x61, 0x04, 0x00, 0x17, 0x61, 0x00, 0xaa,
+    0x56, 0x5b, 0x60, 0x9a, 0x52, 0x61, 0x2a, 0x0e, 0x61, 0x01, 0x9e, 0x87, 0x01, 0x82, 0x61, 0x03,
+    0xff, 0x8c, 0x60, 0xe2, 0x1c, 0x16, 0x61, 0x08, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x60,
+    0xac, 0x52, 0x61, 0x2a, 0x2b, 0x61, 0x02, 0x64, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60,
+    0xd8, 0x1c, 0x16, 0x61, 0x0c, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x60, 0xbe, 0x52, 0x61,
+    0x2a, 0x48, 0x61, 0x03, 0x2a, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0xce, 0x1c, 0x16,
+    0x61, 0x10, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x60, 0xd0, 0x52, 0x61, 0x2a, 0x65, 0x61,
+    0x03, 0xf0, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0xc4, 0x1c, 0x16, 0x61, 0x14, 0x00,
+    0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x60, 0xe2, 0x52, 0x61, 0x2a, 0x82, 0x61, 0x04, 0xb6, 0x87,
+    0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0xba, 0x1c, 0x16, 0x61, 0x18, 0x00, 0x17, 0x61, 0x00,
+    0xaa, 0x56, 0x5b, 0x60, 0xf4, 0x52, 0x61, 0x2a, 0x9f, 0x61, 0x05, 0x7c, 0x87, 0x01, 0x82, 0x61,
+    0x03, 0xff, 0x8c, 0x60, 0xb0, 0x1c, 0x16, 0x61, 0x1c, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b,
+    0x61, 0x01, 0x06, 0x52, 0x61, 0x2a, 0xbd, 0x61, 0x06, 0x42, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff,
+    0x8c, 0x60, 0xa6, 0x1c, 0x16, 0x61, 0x20, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01,
+    0x18, 0x52, 0x61, 0x2a, 0xdb, 0x61, 0x07, 0x08, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60,
+    0x9c, 0x1c, 0x16, 0x61, 0x24, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x2a, 0x52,
+    0x61, 0x2a, 0xf9, 0x61, 0x07, 0xce, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0x92, 0x1c,
+    0x16, 0x61, 0x28, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x3c, 0x52, 0x61, 0x2b,
+    0x17, 0x61, 0x08, 0x94, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0x88, 0x1c, 0x16, 0x61,
+    0x2c, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x4e, 0x52, 0x61, 0x2b, 0x35, 0x61,
+    0x09, 0x5a, 0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0x7e, 0x1c, 0x16, 0x61, 0x30, 0x00,
+    0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x60, 0x52, 0x61, 0x2b, 0x53, 0x61, 0x0a, 0x20,
+    0x87, 0x01, 0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0x74, 0x1c, 0x16, 0x61, 0x34, 0x00, 0x17, 0x61,
+    0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x72, 0x52, 0x61, 0x2b, 0x71, 0x61, 0x0a, 0xe6, 0x87, 0x01,
+    0x82, 0x61, 0x03, 0xff, 0x8c, 0x60, 0x6a, 0x1c, 0x16, 0x61, 0x38, 0x00, 0x17, 0x61, 0x00, 0xaa,
+    0x56, 0x5b, 0x61, 0x01, 0x84, 0x52, 0x61, 0x0b, 0xac, 0x86, 0x01, 0x90, 0x61, 0x03, 0xff, 0x8a,
+    0x60, 0x60, 0x1c, 0x16, 0x61, 0x3c, 0x00, 0x17, 0x61, 0x00, 0xaa, 0x56, 0x5b, 0x61, 0x01, 0x96,
+    0x52, 0x61, 0x01, 0x48, 0x60, 0x60, 0x20, 0x61, 0x0c, 0x72, 0x85, 0x01, 0x90, 0x61, 0x19, 0xf2,
+    0x56, 0x5b, 0x15, 0x61, 0x2d, 0x00, 0x57, 0x6c, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x2b, 0xcd, 0x92, 0x17, 0x90, 0x61, 0x0e, 0xfe, 0x84, 0x01,
+    0x90, 0x60, 0x1f, 0x88, 0x60, 0x40, 0x1c, 0x16, 0x90, 0x61, 0x22, 0x8e, 0x56, 0x5b, 0x61, 0x2c,
+    0x1e, 0x6f, 0x03, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x86, 0x60, 0x1b, 0x1b, 0x16, 0x84, 0x17, 0x91, 0x75, 0x01, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x68, 0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x88, 0x60, 0x08, 0x1c, 0x16,
+    0x84, 0x17, 0x17, 0x90, 0x61, 0x0f, 0x58, 0x85, 0x01, 0x90, 0x61, 0x19, 0xf2, 0x56, 0x5b, 0x91,
+    0x90, 0x91, 0x15, 0x61, 0x2d, 0x00, 0x57, 0x61, 0x2c, 0x91, 0x91, 0x75, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x61, 0x2c, 0x5a, 0x92, 0x17, 0x90, 0x61, 0x11, 0xe4, 0x85, 0x01, 0x90, 0x60, 0x1f,
+    0x89, 0x60, 0x48, 0x1c, 0x16, 0x90, 0x61, 0x22, 0x8e, 0x56, 0x5b, 0x75, 0x02, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x6a, 0x03, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x87, 0x60,
+    0x0d, 0x1c, 0x16, 0x85, 0x17, 0x17, 0x90, 0x61, 0x12, 0x3e, 0x84, 0x01, 0x90, 0x61, 0x19, 0xf2,
+    0x56, 0x5b, 0x94, 0x90, 0x94, 0x15, 0x61, 0x2d, 0x00, 0x57, 0x7f, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x94, 0x62, 0x03, 0xff, 0xff,
+    0x61, 0x14, 0xca, 0x75, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x61, 0x2c, 0xeb, 0x96, 0x17, 0x94,
+    0x01, 0x92, 0x60, 0x4d, 0x1c, 0x16, 0x90, 0x61, 0x23, 0xec, 0x56, 0x5b, 0x93, 0x60, 0x20, 0x1b,
+    0x90, 0x60, 0x90, 0x1b, 0x17, 0x15, 0x92, 0x16, 0x14, 0x16, 0x5f, 0x52, 0x60, 0x20, 0x5f, 0xf3,
+    0x5b, 0x5f, 0x80, 0x52, 0x60, 0x20, 0x5f, 0xf3, 0xfe, 0xa2, 0x64, 0x69, 0x70, 0x66, 0x73, 0x58]⟩
+
+set_option maxRecDepth 20000 in
+/-- `funVerifySlice = funVerifySliceLit` (kernel `rfl`, same route as `path5Slice_eq_lit`). -/
+theorem funVerifySlice_eq_lit : funVerifySlice = funVerifySliceLit := by
+  rfl
+
+theorem deployedBytecode_funVerify_split :
+    deployedBytecode = funVerifyPre ++ funVerifySliceLit ++ funVerifyPost ∧ funVerifyPre.size = 10448 := by
+  refine ⟨?_, funVerifyPre_size⟩
+  rw [← funVerifySlice_eq_lit]
+  exact deployedBytecode_eq_funVerify_append
+
+
+private def path18PreB0 : ByteArray :=
+  ((((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4))) ++ ((baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9)))) ++ (((baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14))) ++ ((baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19))))) ++ ((((baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24))) ++ ((baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29)))) ++ (((baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34))) ++ ((baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39)))))) ++ (((((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44))) ++ ((baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49)))) ++ (((baChunk50 ++ baChunk51) ++ (baChunk52 ++ (baChunk53 ++ baChunk54))) ++ ((baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59))))) ++ ((((baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64))) ++ ((baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69)))) ++ (((baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74))) ++ ((baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79)))))))
+
+private theorem path18PreB0_size : path18PreB0.size = 1280 := by
+  unfold path18PreB0
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size]
+private def path18PreB1 : ByteArray :=
+  ((((((baChunk80 ++ baChunk81) ++ (baChunk82 ++ (baChunk83 ++ baChunk84))) ++ ((baChunk85 ++ baChunk86) ++ (baChunk87 ++ (baChunk88 ++ baChunk89)))) ++ (((baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94))) ++ ((baChunk95 ++ baChunk96) ++ (baChunk97 ++ (baChunk98 ++ baChunk99))))) ++ ((((baChunk100 ++ baChunk101) ++ (baChunk102 ++ (baChunk103 ++ baChunk104))) ++ ((baChunk105 ++ baChunk106) ++ (baChunk107 ++ (baChunk108 ++ baChunk109)))) ++ (((baChunk110 ++ baChunk111) ++ (baChunk112 ++ (baChunk113 ++ baChunk114))) ++ ((baChunk115 ++ baChunk116) ++ (baChunk117 ++ (baChunk118 ++ baChunk119)))))) ++ (((((baChunk120 ++ baChunk121) ++ (baChunk122 ++ (baChunk123 ++ baChunk124))) ++ ((baChunk125 ++ baChunk126) ++ (baChunk127 ++ (baChunk128 ++ baChunk129)))) ++ (((baChunk130 ++ baChunk131) ++ (baChunk132 ++ (baChunk133 ++ baChunk134))) ++ ((baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139))))) ++ ((((baChunk140 ++ baChunk141) ++ (baChunk142 ++ (baChunk143 ++ baChunk144))) ++ ((baChunk145 ++ baChunk146) ++ (baChunk147 ++ (baChunk148 ++ baChunk149)))) ++ (((baChunk150 ++ baChunk151) ++ (baChunk152 ++ (baChunk153 ++ baChunk154))) ++ ((baChunk155 ++ baChunk156) ++ (baChunk157 ++ (baChunk158 ++ baChunk159)))))))
+
+private theorem path18PreB1_size : path18PreB1.size = 1280 := by
+  unfold path18PreB1
+  simp only [ByteArray.size_append, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size]
+private def path18PreB2 : ByteArray :=
+  ((((((baChunk160 ++ baChunk161) ++ (baChunk162 ++ (baChunk163 ++ baChunk164))) ++ ((baChunk165 ++ baChunk166) ++ (baChunk167 ++ (baChunk168 ++ baChunk169)))) ++ (((baChunk170 ++ baChunk171) ++ (baChunk172 ++ (baChunk173 ++ baChunk174))) ++ ((baChunk175 ++ baChunk176) ++ (baChunk177 ++ (baChunk178 ++ baChunk179))))) ++ ((((baChunk180 ++ baChunk181) ++ (baChunk182 ++ (baChunk183 ++ baChunk184))) ++ ((baChunk185 ++ baChunk186) ++ (baChunk187 ++ (baChunk188 ++ baChunk189)))) ++ (((baChunk190 ++ baChunk191) ++ (baChunk192 ++ (baChunk193 ++ baChunk194))) ++ ((baChunk195 ++ baChunk196) ++ (baChunk197 ++ (baChunk198 ++ baChunk199)))))) ++ (((((baChunk200 ++ baChunk201) ++ (baChunk202 ++ (baChunk203 ++ baChunk204))) ++ ((baChunk205 ++ baChunk206) ++ (baChunk207 ++ (baChunk208 ++ baChunk209)))) ++ (((baChunk210 ++ baChunk211) ++ (baChunk212 ++ (baChunk213 ++ baChunk214))) ++ ((baChunk215 ++ baChunk216) ++ (baChunk217 ++ (baChunk218 ++ baChunk219))))) ++ ((((baChunk220 ++ baChunk221) ++ (baChunk222 ++ (baChunk223 ++ baChunk224))) ++ ((baChunk225 ++ baChunk226) ++ (baChunk227 ++ (baChunk228 ++ baChunk229)))) ++ (((baChunk230 ++ baChunk231) ++ (baChunk232 ++ (baChunk233 ++ baChunk234))) ++ ((baChunk235 ++ baChunk236) ++ (baChunk237 ++ (baChunk238 ++ baChunk239)))))))
+
+private theorem path18PreB2_size : path18PreB2.size = 1280 := by
+  unfold path18PreB2
+  simp only [ByteArray.size_append, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size]
+private def path18PreB3 : ByteArray :=
+  ((((((baChunk240 ++ baChunk241) ++ (baChunk242 ++ (baChunk243 ++ baChunk244))) ++ ((baChunk245 ++ baChunk246) ++ (baChunk247 ++ (baChunk248 ++ baChunk249)))) ++ (((baChunk250 ++ baChunk251) ++ (baChunk252 ++ (baChunk253 ++ baChunk254))) ++ ((baChunk255 ++ baChunk256) ++ (baChunk257 ++ (baChunk258 ++ baChunk259))))) ++ ((((baChunk260 ++ baChunk261) ++ (baChunk262 ++ (baChunk263 ++ baChunk264))) ++ ((baChunk265 ++ baChunk266) ++ (baChunk267 ++ (baChunk268 ++ baChunk269)))) ++ (((baChunk270 ++ baChunk271) ++ (baChunk272 ++ (baChunk273 ++ baChunk274))) ++ ((baChunk275 ++ baChunk276) ++ (baChunk277 ++ (baChunk278 ++ baChunk279)))))) ++ (((((baChunk280 ++ baChunk281) ++ (baChunk282 ++ (baChunk283 ++ baChunk284))) ++ ((baChunk285 ++ baChunk286) ++ (baChunk287 ++ (baChunk288 ++ baChunk289)))) ++ (((baChunk290 ++ baChunk291) ++ (baChunk292 ++ (baChunk293 ++ baChunk294))) ++ ((baChunk295 ++ baChunk296) ++ (baChunk297 ++ (baChunk298 ++ baChunk299))))) ++ ((((baChunk300 ++ baChunk301) ++ (baChunk302 ++ (baChunk303 ++ baChunk304))) ++ ((baChunk305 ++ baChunk306) ++ (baChunk307 ++ (baChunk308 ++ baChunk309)))) ++ (((baChunk310 ++ baChunk311) ++ (baChunk312 ++ (baChunk313 ++ baChunk314))) ++ ((baChunk315 ++ baChunk316) ++ (baChunk317 ++ (baChunk318 ++ baChunk319)))))))
+
+private theorem path18PreB3_size : path18PreB3.size = 1280 := by
+  unfold path18PreB3
+  simp only [ByteArray.size_append, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size]
+private def path18PreB4 : ByteArray :=
+  ((((((baChunk320 ++ baChunk321) ++ (baChunk322 ++ (baChunk323 ++ baChunk324))) ++ ((baChunk325 ++ baChunk326) ++ (baChunk327 ++ (baChunk328 ++ baChunk329)))) ++ (((baChunk330 ++ baChunk331) ++ (baChunk332 ++ (baChunk333 ++ baChunk334))) ++ ((baChunk335 ++ baChunk336) ++ (baChunk337 ++ (baChunk338 ++ baChunk339))))) ++ ((((baChunk340 ++ baChunk341) ++ (baChunk342 ++ (baChunk343 ++ baChunk344))) ++ ((baChunk345 ++ baChunk346) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)))) ++ (((baChunk350 ++ baChunk351) ++ (baChunk352 ++ (baChunk353 ++ baChunk354))) ++ ((baChunk355 ++ baChunk356) ++ (baChunk357 ++ (baChunk358 ++ baChunk359)))))) ++ (((((baChunk360 ++ baChunk361) ++ (baChunk362 ++ (baChunk363 ++ baChunk364))) ++ ((baChunk365 ++ baChunk366) ++ (baChunk367 ++ (baChunk368 ++ baChunk369)))) ++ (((baChunk370 ++ baChunk371) ++ (baChunk372 ++ (baChunk373 ++ baChunk374))) ++ ((baChunk375 ++ baChunk376) ++ (baChunk377 ++ (baChunk378 ++ baChunk379))))) ++ ((((baChunk380 ++ baChunk381) ++ (baChunk382 ++ (baChunk383 ++ baChunk384))) ++ ((baChunk385 ++ baChunk386) ++ (baChunk387 ++ (baChunk388 ++ baChunk389)))) ++ (((baChunk390 ++ baChunk391) ++ (baChunk392 ++ (baChunk393 ++ baChunk394))) ++ ((baChunk395 ++ baChunk396) ++ (baChunk397 ++ (baChunk398 ++ baChunk399)))))))
+
+private theorem path18PreB4_size : path18PreB4.size = 1280 := by
+  unfold path18PreB4
+  simp only [ByteArray.size_append, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size]
+private def path18PreB5 : ByteArray :=
+  ((((((baChunk400 ++ baChunk401) ++ (baChunk402 ++ (baChunk403 ++ baChunk404))) ++ ((baChunk405 ++ baChunk406) ++ (baChunk407 ++ (baChunk408 ++ baChunk409)))) ++ (((baChunk410 ++ baChunk411) ++ (baChunk412 ++ (baChunk413 ++ baChunk414))) ++ ((baChunk415 ++ baChunk416) ++ (baChunk417 ++ (baChunk418 ++ baChunk419))))) ++ ((((baChunk420 ++ baChunk421) ++ (baChunk422 ++ (baChunk423 ++ baChunk424))) ++ ((baChunk425 ++ baChunk426) ++ (baChunk427 ++ (baChunk428 ++ baChunk429)))) ++ (((baChunk430 ++ baChunk431) ++ (baChunk432 ++ (baChunk433 ++ baChunk434))) ++ ((baChunk435 ++ baChunk436) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)))))) ++ (((((baChunk440 ++ baChunk441) ++ (baChunk442 ++ (baChunk443 ++ baChunk444))) ++ ((baChunk445 ++ baChunk446) ++ (baChunk447 ++ (baChunk448 ++ baChunk449)))) ++ (((baChunk450 ++ baChunk451) ++ (baChunk452 ++ (baChunk453 ++ baChunk454))) ++ ((baChunk455 ++ baChunk456) ++ (baChunk457 ++ (baChunk458 ++ baChunk459))))) ++ ((((baChunk460 ++ baChunk461) ++ (baChunk462 ++ (baChunk463 ++ baChunk464))) ++ ((baChunk465 ++ baChunk466) ++ (baChunk467 ++ (baChunk468 ++ baChunk469)))) ++ (((baChunk470 ++ baChunk471) ++ (baChunk472 ++ (baChunk473 ++ baChunk474))) ++ ((baChunk475 ++ baChunk476) ++ (baChunk477 ++ (baChunk478 ++ baChunk479)))))))
+
+private theorem path18PreB5_size : path18PreB5.size = 1280 := by
+  unfold path18PreB5
+  simp only [ByteArray.size_append, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size]
+private def path18PreB6 : ByteArray :=
+  ((((((baChunk480 ++ baChunk481) ++ (baChunk482 ++ (baChunk483 ++ baChunk484))) ++ ((baChunk485 ++ baChunk486) ++ (baChunk487 ++ (baChunk488 ++ baChunk489)))) ++ (((baChunk490 ++ baChunk491) ++ (baChunk492 ++ (baChunk493 ++ baChunk494))) ++ ((baChunk495 ++ baChunk496) ++ (baChunk497 ++ (baChunk498 ++ baChunk499))))) ++ ((((baChunk500 ++ baChunk501) ++ (baChunk502 ++ (baChunk503 ++ baChunk504))) ++ ((baChunk505 ++ baChunk506) ++ (baChunk507 ++ (baChunk508 ++ baChunk509)))) ++ (((baChunk510 ++ baChunk511) ++ (baChunk512 ++ (baChunk513 ++ baChunk514))) ++ ((baChunk515 ++ baChunk516) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)))))) ++ (((((baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524))) ++ ((baChunk525 ++ baChunk526) ++ (baChunk527 ++ (baChunk528 ++ baChunk529)))) ++ (((baChunk530 ++ baChunk531) ++ (baChunk532 ++ (baChunk533 ++ baChunk534))) ++ ((baChunk535 ++ baChunk536) ++ (baChunk537 ++ (baChunk538 ++ baChunk539))))) ++ ((((baChunk540 ++ baChunk541) ++ (baChunk542 ++ (baChunk543 ++ baChunk544))) ++ ((baChunk545 ++ baChunk546) ++ (baChunk547 ++ (baChunk548 ++ baChunk549)))) ++ (((baChunk550 ++ baChunk551) ++ (baChunk552 ++ (baChunk553 ++ baChunk554))) ++ ((baChunk555 ++ baChunk556) ++ (baChunk557 ++ (baChunk558 ++ baChunk559)))))))
+
+private theorem path18PreB6_size : path18PreB6.size = 1280 := by
+  unfold path18PreB6
+  simp only [ByteArray.size_append, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size]
+private def path18PreB7 : ByteArray :=
+  (baChunk560 ++ (baChunk561 ++ (baChunk562 ++ (baChunk563 ++ (baChunk564 ++ (baChunk565 ++ (baChunk566 ++ (baChunk567 ++ (baChunk568 ++ (baChunk569 ++ (baChunk570 ++ (baChunk571 ++ (baChunk572 ++ baChunk573)))))))))))))
+
+private theorem path18PreB7_size : path18PreB7.size = 224 := by
+  unfold path18PreB7
+  simp only [ByteArray.size_append, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size]
+
+def path18Pre : ByteArray :=
+  (((path18PreB0 ++ path18PreB1) ++ (path18PreB2 ++ path18PreB3)) ++ ((path18PreB4 ++ path18PreB5) ++ (path18PreB6 ++ path18PreB7)))
+
+theorem path18Pre_size : path18Pre.size = 9184 := by
+  unfold path18Pre
+  simp only [ByteArray.size_append, path18PreB0_size, path18PreB1_size, path18PreB2_size, path18PreB3_size, path18PreB4_size, path18PreB5_size, path18PreB6_size, path18PreB7_size]
+
+def path18Slice : ByteArray :=
+  ((((((baChunk574 ++ baChunk575) ++ (baChunk576 ++ (baChunk577 ++ baChunk578))) ++ ((baChunk579 ++ baChunk580) ++ (baChunk581 ++ (baChunk582 ++ baChunk583)))) ++ (((baChunk584 ++ baChunk585) ++ (baChunk586 ++ (baChunk587 ++ baChunk588))) ++ ((baChunk589 ++ baChunk590) ++ (baChunk591 ++ (baChunk592 ++ baChunk593))))) ++ ((((baChunk594 ++ baChunk595) ++ (baChunk596 ++ (baChunk597 ++ baChunk598))) ++ ((baChunk599 ++ baChunk600) ++ (baChunk601 ++ (baChunk602 ++ baChunk603)))) ++ (((baChunk604 ++ baChunk605) ++ (baChunk606 ++ (baChunk607 ++ baChunk608))) ++ ((baChunk609 ++ baChunk610) ++ (baChunk611 ++ (baChunk612 ++ baChunk613)))))) ++ (((((baChunk614 ++ baChunk615) ++ (baChunk616 ++ (baChunk617 ++ baChunk618))) ++ ((baChunk619 ++ baChunk620) ++ (baChunk621 ++ (baChunk622 ++ baChunk623)))) ++ (((baChunk624 ++ baChunk625) ++ (baChunk626 ++ (baChunk627 ++ baChunk628))) ++ ((baChunk629 ++ baChunk630) ++ (baChunk631 ++ (baChunk632 ++ baChunk633))))) ++ ((((baChunk634 ++ baChunk635) ++ (baChunk636 ++ (baChunk637 ++ baChunk638))) ++ ((baChunk639 ++ baChunk640) ++ (baChunk641 ++ (baChunk642 ++ baChunk643)))) ++ (((baChunk644 ++ baChunk645) ++ (baChunk646 ++ (baChunk647 ++ baChunk648))) ++ ((baChunk649 ++ baChunk650) ++ (baChunk651 ++ (baChunk652 ++ baChunk653)))))))
+
+theorem path18Slice_size : path18Slice.size = 1280 := by
+  unfold path18Slice
+  simp only [ByteArray.size_append, baChunk574_size, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size, baChunk633_size, baChunk634_size, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size, baChunk653_size]
+
+private def path18PostB0 : ByteArray :=
+  (baChunk654 ++ (baChunk655 ++ (baChunk656 ++ (baChunk657 ++ (baChunk658 ++ (baChunk659 ++ (baChunk660 ++ (baChunk661 ++ (baChunk662 ++ (baChunk663 ++ (baChunk664 ++ (baChunk665 ++ (baChunk666 ++ (baChunk667 ++ (baChunk668 ++ baChunk669)))))))))))))))
+
+private theorem path18PostB0_size : path18PostB0.size = 256 := by
+  unfold path18PostB0
+  simp only [ByteArray.size_append, baChunk654_size, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size]
+private def path18PostB1 : ByteArray :=
+  (baChunk670 ++ (baChunk671 ++ (baChunk672 ++ (baChunk673 ++ (baChunk674 ++ (baChunk675 ++ (baChunk676 ++ (baChunk677 ++ (baChunk678 ++ (baChunk679 ++ (baChunk680 ++ (baChunk681 ++ (baChunk682 ++ (baChunk683 ++ (baChunk684 ++ baChunk685)))))))))))))))
+
+private theorem path18PostB1_size : path18PostB1.size = 256 := by
+  unfold path18PostB1
+  simp only [ByteArray.size_append, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size]
+private def path18PostB2 : ByteArray :=
+  (baChunk686 ++ (baChunk687 ++ (baChunk688 ++ (baChunk689 ++ (baChunk690 ++ (baChunk691 ++ (baChunk692 ++ (baChunk693 ++ (baChunk694 ++ (baChunk695 ++ (baChunk696 ++ (baChunk697 ++ (baChunk698 ++ (baChunk699 ++ (baChunk700 ++ baChunk701)))))))))))))))
+
+private theorem path18PostB2_size : path18PostB2.size = 256 := by
+  unfold path18PostB2
+  simp only [ByteArray.size_append, baChunk686_size, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size, baChunk701_size]
+private def path18PostB3 : ByteArray :=
+  (baChunk702 ++ (baChunk703 ++ (baChunk704 ++ (baChunk705 ++ (baChunk706 ++ (baChunk707 ++ (baChunk708 ++ (baChunk709 ++ (baChunk710 ++ (baChunk711 ++ (baChunk712 ++ (baChunk713 ++ (baChunk714 ++ (baChunk715 ++ (baChunk716 ++ baChunk717)))))))))))))))
+
+private theorem path18PostB3_size : path18PostB3.size = 256 := by
+  unfold path18PostB3
+  simp only [ByteArray.size_append, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size, baChunk713_size, baChunk714_size, baChunk715_size, baChunk716_size, baChunk717_size]
+private def path18PostB4 : ByteArray :=
+  (baChunk718 ++ (baChunk719 ++ (baChunk720 ++ (baChunk721 ++ (baChunk722 ++ baChunk723)))))
+
+private theorem path18PostB4_size : path18PostB4.size = 94 := by
+  unfold path18PostB4
+  simp only [ByteArray.size_append, baChunk718_size, baChunk719_size, baChunk720_size, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def path18Post : ByteArray :=
+  (((path18PostB0 ++ path18PostB1) ++ (path18PostB2 ++ path18PostB3)) ++ path18PostB4)
+
+theorem path18Post_size : path18Post.size = 1118 := by
+  unfold path18Post
+  simp only [ByteArray.size_append, path18PostB0_size, path18PostB1_size, path18PostB2_size, path18PostB3_size, path18PostB4_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_path18_append :
+    deployedBytecode = path18Pre ++ path18Slice ++ path18Post := by
+  unfold deployedBytecode path18Pre path18Slice path18Post path18PreB0 path18PreB1 path18PreB2 path18PreB3 path18PreB4 path18PreB5 path18PreB6 path18PreB7 path18PostB0 path18PostB1 path18PostB2 path18PostB3 path18PostB4
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 1280-byte `ByteArray` for `baChunk574..baChunk653` (O(1) kernel lookup, 0 `toUTF8`). -/
+def path18SliceLit : ByteArray := ⟨#[
+    0x1c, 0x17, 0x17, 0x60, 0x08, 0x52, 0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x82, 0x60, 0x12,
+    0x64, 0x12, 0x00, 0x00, 0x00, 0x00, 0x95, 0x94, 0x81, 0x93, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x87, 0x16, 0x1a,
+    0x90, 0x81, 0x52, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x81, 0x1c, 0x64, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f,
+    0x20, 0x81, 0x52, 0x81, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85,
+    0x60, 0x02, 0x1c, 0x64, 0x02, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52,
+    0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x24, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03,
+    0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x03, 0x1c, 0x64, 0x03, 0x00, 0x00, 0x00, 0x00, 0x81,
+    0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x36,
+    0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x04, 0x1c, 0x64,
+    0x04, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c,
+    0x5f, 0x20, 0x81, 0x52, 0x60, 0x48, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28,
+    0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x01, 0x85, 0x60, 0x05, 0x1c, 0x64, 0x05, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60,
+    0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x5a, 0x83, 0x01, 0x90, 0x60,
+    0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x06, 0x1c, 0x64, 0x06, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52,
+    0x60, 0x6c, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x07,
+    0x1c, 0x64, 0x07, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a,
+    0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x7e, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81,
+    0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x01, 0x85, 0x60, 0x08, 0x1c, 0x64, 0x08, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17,
+    0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0x90, 0x83, 0x01,
+    0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x09, 0x1c, 0x64, 0x09, 0x00,
+    0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20,
+    0x81, 0x52, 0x60, 0xa2, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85,
+    0x60, 0x0a, 0x1c, 0x64, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52,
+    0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0xb4, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03,
+    0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x0b, 0x1c, 0x64, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x81,
+    0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0xc6,
+    0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x0c, 0x1c, 0x64,
+    0x0c, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c,
+    0x5f, 0x20, 0x81, 0x52, 0x60, 0xd8, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28,
+    0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x01, 0x85, 0x60, 0x0d, 0x1c, 0x64, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60,
+    0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x60, 0xea, 0x83, 0x01, 0x90, 0x60,
+    0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x0e, 0x1c, 0x64, 0x0e, 0x00, 0x00, 0x00,
+    0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52,
+    0x60, 0xfc, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x0f,
+    0x1c, 0x64, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a,
+    0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x61, 0x01, 0x0e, 0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37,
+    0x81, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x10, 0x1c, 0x64, 0x10, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89,
+    0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a, 0x60, 0x4c, 0x5f, 0x20, 0x81, 0x52, 0x61, 0x01, 0x20,
+    0x83, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x61, 0x01, 0x32, 0x7f, 0x28, 0x3a, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x01, 0x85, 0x60, 0x11,
+    0x1c, 0x64, 0x11, 0x00, 0x00, 0x00, 0x00, 0x81, 0x89, 0x17, 0x17, 0x60, 0x08, 0x52, 0x16, 0x1a,
+    0x91, 0x60, 0x4c, 0x5f, 0x20, 0x83, 0x52, 0x01, 0x90, 0x60, 0x62, 0x03, 0x37, 0x60, 0x12, 0x1c,
+    0x17, 0x17, 0x60, 0x08, 0x52, 0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x91, 0x90, 0x93, 0x92]⟩
+
+set_option maxRecDepth 20000 in
+/-- `path18Slice = path18SliceLit` (kernel `rfl`, same route as `path5Slice_eq_lit`). -/
+theorem path18Slice_eq_lit : path18Slice = path18SliceLit := by
+  rfl
+
+theorem deployedBytecode_path18_split :
+    deployedBytecode = path18Pre ++ path18SliceLit ++ path18Post ∧ path18Pre.size = 9184 := by
+  refine ⟨?_, path18Pre_size⟩
+  rw [← path18Slice_eq_lit]
+  exact deployedBytecode_eq_path18_append
+
+
+private def wotsPreB0 : ByteArray :=
+  (((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4)) ++ (baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9))) ++ ((baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14)) ++ (baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19)))) ++ (((baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24)) ++ (baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29))) ++ ((baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34)) ++ (baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39))))) ++ ((((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44)) ++ (baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49))) ++ ((baChunk50 ++ baChunk51) ++ (baChunk52 ++ (baChunk53 ++ baChunk54)) ++ (baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59)))) ++ (((baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64)) ++ (baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69))) ++ ((baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74)) ++ (baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79))))))
+
+private theorem wotsPreB0_size : wotsPreB0.size = 1280 := by
+  unfold wotsPreB0
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size]
+
+private def wotsPreB1 : ByteArray :=
+  (((((baChunk80 ++ baChunk81) ++ (baChunk82 ++ (baChunk83 ++ baChunk84)) ++ (baChunk85 ++ baChunk86) ++ (baChunk87 ++ (baChunk88 ++ baChunk89))) ++ ((baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94)) ++ (baChunk95 ++ baChunk96) ++ (baChunk97 ++ (baChunk98 ++ baChunk99)))) ++ (((baChunk100 ++ baChunk101) ++ (baChunk102 ++ (baChunk103 ++ baChunk104)) ++ (baChunk105 ++ baChunk106) ++ (baChunk107 ++ (baChunk108 ++ baChunk109))) ++ ((baChunk110 ++ baChunk111) ++ (baChunk112 ++ (baChunk113 ++ baChunk114)) ++ (baChunk115 ++ baChunk116) ++ (baChunk117 ++ (baChunk118 ++ baChunk119))))) ++ ((((baChunk120 ++ baChunk121) ++ (baChunk122 ++ (baChunk123 ++ baChunk124)) ++ (baChunk125 ++ baChunk126) ++ (baChunk127 ++ (baChunk128 ++ baChunk129))) ++ ((baChunk130 ++ baChunk131) ++ (baChunk132 ++ (baChunk133 ++ baChunk134)) ++ (baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139)))) ++ (((baChunk140 ++ baChunk141) ++ (baChunk142 ++ (baChunk143 ++ baChunk144)) ++ (baChunk145 ++ baChunk146) ++ (baChunk147 ++ (baChunk148 ++ baChunk149))) ++ ((baChunk150 ++ baChunk151) ++ (baChunk152 ++ (baChunk153 ++ baChunk154)) ++ (baChunk155 ++ baChunk156) ++ (baChunk157 ++ (baChunk158 ++ baChunk159))))))
+
+private theorem wotsPreB1_size : wotsPreB1.size = 1280 := by
+  unfold wotsPreB1
+  simp only [ByteArray.size_append, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size]
+
+private def wotsPreB2 : ByteArray :=
+  (((((baChunk160 ++ baChunk161) ++ (baChunk162 ++ (baChunk163 ++ baChunk164)) ++ (baChunk165 ++ baChunk166) ++ (baChunk167 ++ (baChunk168 ++ baChunk169))) ++ ((baChunk170 ++ baChunk171) ++ (baChunk172 ++ (baChunk173 ++ baChunk174)) ++ (baChunk175 ++ baChunk176) ++ (baChunk177 ++ (baChunk178 ++ baChunk179)))) ++ (((baChunk180 ++ baChunk181) ++ (baChunk182 ++ (baChunk183 ++ baChunk184)) ++ (baChunk185 ++ baChunk186) ++ (baChunk187 ++ (baChunk188 ++ baChunk189))) ++ ((baChunk190 ++ baChunk191) ++ (baChunk192 ++ (baChunk193 ++ baChunk194)) ++ (baChunk195 ++ baChunk196) ++ (baChunk197 ++ (baChunk198 ++ baChunk199))))) ++ ((((baChunk200 ++ baChunk201) ++ (baChunk202 ++ (baChunk203 ++ baChunk204)) ++ (baChunk205 ++ baChunk206) ++ (baChunk207 ++ (baChunk208 ++ baChunk209))) ++ ((baChunk210 ++ baChunk211) ++ (baChunk212 ++ (baChunk213 ++ baChunk214)) ++ (baChunk215 ++ baChunk216) ++ (baChunk217 ++ (baChunk218 ++ baChunk219)))) ++ (((baChunk220 ++ baChunk221) ++ (baChunk222 ++ (baChunk223 ++ baChunk224)) ++ (baChunk225 ++ baChunk226) ++ (baChunk227 ++ (baChunk228 ++ baChunk229))) ++ ((baChunk230 ++ baChunk231) ++ (baChunk232 ++ (baChunk233 ++ baChunk234)) ++ (baChunk235 ++ baChunk236) ++ (baChunk237 ++ (baChunk238 ++ baChunk239))))))
+
+private theorem wotsPreB2_size : wotsPreB2.size = 1280 := by
+  unfold wotsPreB2
+  simp only [ByteArray.size_append, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size]
+
+private def wotsPreB3 : ByteArray :=
+  (((((baChunk240 ++ baChunk241) ++ (baChunk242 ++ (baChunk243 ++ baChunk244)) ++ (baChunk245 ++ baChunk246) ++ (baChunk247 ++ (baChunk248 ++ baChunk249))) ++ ((baChunk250 ++ baChunk251) ++ (baChunk252 ++ (baChunk253 ++ baChunk254)) ++ (baChunk255 ++ baChunk256) ++ (baChunk257 ++ (baChunk258 ++ baChunk259)))) ++ (((baChunk260 ++ baChunk261) ++ (baChunk262 ++ (baChunk263 ++ baChunk264)) ++ (baChunk265 ++ baChunk266) ++ (baChunk267 ++ (baChunk268 ++ baChunk269))) ++ ((baChunk270 ++ baChunk271) ++ (baChunk272 ++ (baChunk273 ++ baChunk274)) ++ (baChunk275 ++ baChunk276) ++ (baChunk277 ++ (baChunk278 ++ baChunk279))))) ++ ((((baChunk280 ++ baChunk281) ++ (baChunk282 ++ (baChunk283 ++ baChunk284)) ++ (baChunk285 ++ baChunk286) ++ (baChunk287 ++ (baChunk288 ++ baChunk289))) ++ ((baChunk290 ++ baChunk291) ++ (baChunk292 ++ (baChunk293 ++ baChunk294)) ++ (baChunk295 ++ baChunk296) ++ (baChunk297 ++ (baChunk298 ++ baChunk299)))) ++ (((baChunk300 ++ baChunk301) ++ (baChunk302 ++ (baChunk303 ++ baChunk304)) ++ (baChunk305 ++ baChunk306) ++ (baChunk307 ++ (baChunk308 ++ baChunk309))) ++ ((baChunk310 ++ baChunk311) ++ (baChunk312 ++ (baChunk313 ++ baChunk314)) ++ (baChunk315 ++ baChunk316) ++ (baChunk317 ++ (baChunk318 ++ baChunk319))))))
+
+private theorem wotsPreB3_size : wotsPreB3.size = 1280 := by
+  unfold wotsPreB3
+  simp only [ByteArray.size_append, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size]
+
+private def wotsPreB4 : ByteArray :=
+  (((((baChunk320 ++ baChunk321) ++ (baChunk322 ++ (baChunk323 ++ baChunk324)) ++ (baChunk325 ++ baChunk326) ++ (baChunk327 ++ (baChunk328 ++ baChunk329))) ++ ((baChunk330 ++ baChunk331) ++ (baChunk332 ++ (baChunk333 ++ baChunk334)) ++ (baChunk335 ++ baChunk336) ++ (baChunk337 ++ (baChunk338 ++ baChunk339)))) ++ (((baChunk340 ++ baChunk341) ++ (baChunk342 ++ (baChunk343 ++ baChunk344)) ++ (baChunk345 ++ baChunk346) ++ (baChunk347 ++ (baChunk348 ++ baChunk349))) ++ ((baChunk350 ++ baChunk351) ++ (baChunk352 ++ (baChunk353 ++ baChunk354)) ++ (baChunk355 ++ baChunk356) ++ (baChunk357 ++ (baChunk358 ++ baChunk359))))) ++ ((((baChunk360 ++ baChunk361) ++ (baChunk362 ++ (baChunk363 ++ baChunk364)) ++ (baChunk365 ++ baChunk366) ++ (baChunk367 ++ (baChunk368 ++ baChunk369))) ++ ((baChunk370 ++ baChunk371) ++ (baChunk372 ++ (baChunk373 ++ baChunk374)) ++ (baChunk375 ++ baChunk376) ++ (baChunk377 ++ (baChunk378 ++ baChunk379)))) ++ (((baChunk380 ++ baChunk381) ++ (baChunk382 ++ (baChunk383 ++ baChunk384)) ++ (baChunk385 ++ baChunk386) ++ (baChunk387 ++ (baChunk388 ++ baChunk389))) ++ ((baChunk390 ++ baChunk391) ++ (baChunk392 ++ (baChunk393 ++ baChunk394)) ++ (baChunk395 ++ baChunk396) ++ (baChunk397 ++ (baChunk398 ++ baChunk399))))))
+
+private theorem wotsPreB4_size : wotsPreB4.size = 1280 := by
+  unfold wotsPreB4
+  simp only [ByteArray.size_append, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size]
+
+private def wotsPreB5 : ByteArray :=
+  (baChunk400 ++ (baChunk401 ++ (baChunk402 ++ (baChunk403 ++ (baChunk404 ++ (baChunk405 ++ (baChunk406 ++ (baChunk407 ++ (baChunk408 ++ (baChunk409 ++ (baChunk410 ++ (baChunk411 ++ (baChunk412 ++ (baChunk413 ++ baChunk414))))))))))))))
+
+private theorem wotsPreB5_size : wotsPreB5.size = 240 := by
+  unfold wotsPreB5
+  simp only [ByteArray.size_append, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size]
+
+def wotsPre : ByteArray :=
+  ((wotsPreB0 ++ wotsPreB1) ++ (wotsPreB2 ++ wotsPreB3)) ++ (wotsPreB4 ++ wotsPreB5)
+
+theorem wotsPre_size : wotsPre.size = 6640 := by
+  unfold wotsPre
+  simp only [ByteArray.size_append, wotsPreB0_size, wotsPreB1_size, wotsPreB2_size, wotsPreB3_size, wotsPreB4_size, wotsPreB5_size]
+
+private def wotsSliceB0 : ByteArray :=
+  (((((baChunk415 ++ baChunk416) ++ (baChunk417 ++ (baChunk418 ++ baChunk419)) ++ (baChunk420 ++ baChunk421) ++ (baChunk422 ++ (baChunk423 ++ baChunk424))) ++ ((baChunk425 ++ baChunk426) ++ (baChunk427 ++ (baChunk428 ++ baChunk429)) ++ (baChunk430 ++ baChunk431) ++ (baChunk432 ++ (baChunk433 ++ baChunk434)))) ++ (((baChunk435 ++ baChunk436) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)) ++ (baChunk440 ++ baChunk441) ++ (baChunk442 ++ (baChunk443 ++ baChunk444))) ++ ((baChunk445 ++ baChunk446) ++ (baChunk447 ++ (baChunk448 ++ baChunk449)) ++ (baChunk450 ++ baChunk451) ++ (baChunk452 ++ (baChunk453 ++ baChunk454))))) ++ ((((baChunk455 ++ baChunk456) ++ (baChunk457 ++ (baChunk458 ++ baChunk459)) ++ (baChunk460 ++ baChunk461) ++ (baChunk462 ++ (baChunk463 ++ baChunk464))) ++ ((baChunk465 ++ baChunk466) ++ (baChunk467 ++ (baChunk468 ++ baChunk469)) ++ (baChunk470 ++ baChunk471) ++ (baChunk472 ++ (baChunk473 ++ baChunk474)))) ++ (((baChunk475 ++ baChunk476) ++ (baChunk477 ++ (baChunk478 ++ baChunk479)) ++ (baChunk480 ++ baChunk481) ++ (baChunk482 ++ (baChunk483 ++ baChunk484))) ++ ((baChunk485 ++ baChunk486) ++ (baChunk487 ++ (baChunk488 ++ baChunk489)) ++ (baChunk490 ++ baChunk491) ++ (baChunk492 ++ (baChunk493 ++ baChunk494))))))
+
+private theorem wotsSliceB0_size : wotsSliceB0.size = 1280 := by
+  unfold wotsSliceB0
+  simp only [ByteArray.size_append, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size]
+
+private def wotsSliceB1 : ByteArray :=
+  ((((((baChunk495 ++ baChunk496) ++ (baChunk497 ++ (baChunk498 ++ baChunk499)) ++ (baChunk500 ++ baChunk501) ++ (baChunk502 ++ (baChunk503 ++ baChunk504))) ++ ((baChunk505 ++ baChunk506) ++ (baChunk507 ++ (baChunk508 ++ baChunk509)) ++ (baChunk510 ++ baChunk511) ++ (baChunk512 ++ (baChunk513 ++ baChunk514)))) ++ (((baChunk515 ++ baChunk516) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)) ++ (baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524))) ++ ((baChunk525 ++ baChunk526) ++ (baChunk527 ++ (baChunk528 ++ baChunk529)) ++ (baChunk530 ++ baChunk531) ++ (baChunk532 ++ (baChunk533 ++ baChunk534))))) ++ ((baChunk535 ++ baChunk536) ++ (baChunk537 ++ (baChunk538 ++ baChunk539)) ++ (baChunk540 ++ baChunk541) ++ (baChunk542 ++ (baChunk543 ++ baChunk544)))) ++ (baChunk545 ++ (baChunk546 ++ (baChunk547 ++ (baChunk548 ++ (baChunk549 ++ (baChunk550 ++ (baChunk551 ++ baChunk552))))))))
+
+private theorem wotsSliceB1_size : wotsSliceB1.size = 928 := by
+  unfold wotsSliceB1
+  simp only [ByteArray.size_append, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size]
+
+def wotsSlice : ByteArray :=
+  wotsSliceB0 ++ wotsSliceB1
+
+theorem wotsSlice_size : wotsSlice.size = 2208 := by
+  unfold wotsSlice
+  simp only [ByteArray.size_append, wotsSliceB0_size, wotsSliceB1_size]
+
+private def wotsPostB0 : ByteArray :=
+  (((((baChunk553 ++ baChunk554) ++ (baChunk555 ++ (baChunk556 ++ baChunk557)) ++ (baChunk558 ++ baChunk559) ++ (baChunk560 ++ (baChunk561 ++ baChunk562))) ++ ((baChunk563 ++ baChunk564) ++ (baChunk565 ++ (baChunk566 ++ baChunk567)) ++ (baChunk568 ++ baChunk569) ++ (baChunk570 ++ (baChunk571 ++ baChunk572)))) ++ (((baChunk573 ++ baChunk574) ++ (baChunk575 ++ (baChunk576 ++ baChunk577)) ++ (baChunk578 ++ baChunk579) ++ (baChunk580 ++ (baChunk581 ++ baChunk582))) ++ ((baChunk583 ++ baChunk584) ++ (baChunk585 ++ (baChunk586 ++ baChunk587)) ++ (baChunk588 ++ baChunk589) ++ (baChunk590 ++ (baChunk591 ++ baChunk592))))) ++ ((((baChunk593 ++ baChunk594) ++ (baChunk595 ++ (baChunk596 ++ baChunk597)) ++ (baChunk598 ++ baChunk599) ++ (baChunk600 ++ (baChunk601 ++ baChunk602))) ++ ((baChunk603 ++ baChunk604) ++ (baChunk605 ++ (baChunk606 ++ baChunk607)) ++ (baChunk608 ++ baChunk609) ++ (baChunk610 ++ (baChunk611 ++ baChunk612)))) ++ (((baChunk613 ++ baChunk614) ++ (baChunk615 ++ (baChunk616 ++ baChunk617)) ++ (baChunk618 ++ baChunk619) ++ (baChunk620 ++ (baChunk621 ++ baChunk622))) ++ ((baChunk623 ++ baChunk624) ++ (baChunk625 ++ (baChunk626 ++ baChunk627)) ++ (baChunk628 ++ baChunk629) ++ (baChunk630 ++ (baChunk631 ++ baChunk632))))))
+
+private theorem wotsPostB0_size : wotsPostB0.size = 1280 := by
+  unfold wotsPostB0
+  simp only [ByteArray.size_append, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size]
+
+private def wotsPostB1 : ByteArray :=
+  (((((baChunk633 ++ baChunk634) ++ (baChunk635 ++ (baChunk636 ++ baChunk637)) ++ (baChunk638 ++ baChunk639) ++ (baChunk640 ++ (baChunk641 ++ baChunk642))) ++ ((baChunk643 ++ baChunk644) ++ (baChunk645 ++ (baChunk646 ++ baChunk647)) ++ (baChunk648 ++ baChunk649) ++ (baChunk650 ++ (baChunk651 ++ baChunk652)))) ++ (((baChunk653 ++ baChunk654) ++ (baChunk655 ++ (baChunk656 ++ baChunk657)) ++ (baChunk658 ++ baChunk659) ++ (baChunk660 ++ (baChunk661 ++ baChunk662))) ++ ((baChunk663 ++ baChunk664) ++ (baChunk665 ++ (baChunk666 ++ baChunk667)) ++ (baChunk668 ++ baChunk669) ++ (baChunk670 ++ (baChunk671 ++ baChunk672))))) ++ ((((baChunk673 ++ baChunk674) ++ (baChunk675 ++ (baChunk676 ++ baChunk677)) ++ (baChunk678 ++ baChunk679) ++ (baChunk680 ++ (baChunk681 ++ baChunk682))) ++ ((baChunk683 ++ baChunk684) ++ (baChunk685 ++ (baChunk686 ++ baChunk687)) ++ (baChunk688 ++ baChunk689) ++ (baChunk690 ++ (baChunk691 ++ baChunk692)))) ++ (((baChunk693 ++ baChunk694) ++ (baChunk695 ++ (baChunk696 ++ baChunk697)) ++ (baChunk698 ++ baChunk699) ++ (baChunk700 ++ (baChunk701 ++ baChunk702))) ++ ((baChunk703 ++ baChunk704) ++ (baChunk705 ++ (baChunk706 ++ baChunk707)) ++ (baChunk708 ++ baChunk709) ++ (baChunk710 ++ (baChunk711 ++ baChunk712))))))
+
+private theorem wotsPostB1_size : wotsPostB1.size = 1280 := by
+  unfold wotsPostB1
+  simp only [ByteArray.size_append, baChunk633_size, baChunk634_size, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size, baChunk653_size, baChunk654_size, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size, baChunk686_size, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size, baChunk701_size, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size]
+
+private def wotsPostB2 : ByteArray :=
+  (baChunk713 ++ (baChunk714 ++ (baChunk715 ++ (baChunk716 ++ (baChunk717 ++ (baChunk718 ++ (baChunk719 ++ (baChunk720 ++ (baChunk721 ++ (baChunk722 ++ baChunk723))))))))))
+
+private theorem wotsPostB2_size : wotsPostB2.size = 174 := by
+  unfold wotsPostB2
+  simp only [ByteArray.size_append, baChunk713_size, baChunk714_size, baChunk715_size, baChunk716_size, baChunk717_size, baChunk718_size, baChunk719_size, baChunk720_size, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def wotsPost : ByteArray :=
+  (wotsPostB0 ++ wotsPostB1) ++ wotsPostB2
+
+theorem wotsPost_size : wotsPost.size = 2734 := by
+  unfold wotsPost
+  simp only [ByteArray.size_append, wotsPostB0_size, wotsPostB1_size, wotsPostB2_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_wots_append :
+    deployedBytecode = wotsPre ++ wotsSlice ++ wotsPost := by
+  unfold deployedBytecode wotsPre wotsSlice wotsPost wotsPreB0 wotsPreB1 wotsPreB2 wotsPreB3 wotsPreB4 wotsPreB5 wotsSliceB0 wotsSliceB1 wotsPostB0 wotsPostB1 wotsPostB2
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 2208-byte `ByteArray` for `baChunk415..baChunk552`. -/
+def wotsSliceLit : ByteArray := ⟨#[
+    0x90, 0x56, 0x5b, 0x6c, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x83, 0x17, 0x60, 0x08, 0x52, 0x60, 0x28, 0x52, 0x90, 0x61, 0x22, 0x81, 0x90, 0x60, 0x04,
+    0x83, 0x60, 0x3a, 0x37, 0x60, 0x3e, 0x5f, 0x20, 0x90, 0x6c, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x17, 0x60, 0x68, 0x52, 0x60, 0x08, 0x52, 0x61,
+    0x02, 0x7a, 0x61, 0x01, 0x54, 0x61, 0xff, 0xff, 0x70, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01,
+    0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x71, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x85, 0x60, 0x74,
+    0x1c, 0x16, 0x71, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+    0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x86, 0x60, 0x70, 0x1c, 0x16, 0x01, 0x70, 0xff, 0x00, 0xff, 0x00,
+    0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0x80, 0x82, 0x60,
+    0x08, 0x1c, 0x16, 0x91, 0x16, 0x01, 0x02, 0x60, 0x80, 0x1c, 0x16, 0x14, 0x93, 0x5f, 0x60, 0x23,
+    0x52, 0x61, 0x1a, 0xae, 0x60, 0x04, 0x82, 0x01, 0x35, 0x84, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60,
+    0x88, 0x52, 0x7f, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1a, 0xe6, 0x60, 0x16, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x04, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60, 0x9a, 0x52, 0x7f, 0x02, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1b,
+    0x1e, 0x60, 0x28, 0x82, 0x01, 0x35, 0x84, 0x60, 0x08, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60,
+    0xac, 0x52, 0x7f, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1b, 0x56, 0x60, 0x3a, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x0c, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60, 0xbe, 0x52, 0x7f, 0x04, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1b,
+    0x8e, 0x60, 0x4c, 0x82, 0x01, 0x35, 0x84, 0x60, 0x10, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60,
+    0xd0, 0x52, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1b, 0xc6, 0x60, 0x5e, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x14, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60, 0xe2, 0x52, 0x7f, 0x06, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1b,
+    0xfe, 0x60, 0x70, 0x82, 0x01, 0x35, 0x84, 0x60, 0x18, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x60,
+    0xf4, 0x52, 0x7f, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1c, 0x36, 0x60, 0x82, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x1c, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x06, 0x52, 0x7f, 0x08, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61,
+    0x1c, 0x6f, 0x60, 0x94, 0x82, 0x01, 0x35, 0x84, 0x60, 0x20, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b,
+    0x61, 0x01, 0x18, 0x52, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1c, 0xa8, 0x60, 0xa6, 0x82, 0x01, 0x35,
+    0x84, 0x60, 0x24, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x2a, 0x52, 0x7f, 0x0a, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23,
+    0x52, 0x61, 0x1c, 0xe1, 0x60, 0xb8, 0x82, 0x01, 0x35, 0x84, 0x60, 0x28, 0x1b, 0x61, 0x03, 0x76,
+    0x56, 0x5b, 0x61, 0x01, 0x3c, 0x52, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1d, 0x1a, 0x60, 0xca, 0x82,
+    0x01, 0x35, 0x84, 0x60, 0x2c, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x4e, 0x52, 0x7f,
+    0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x23, 0x52, 0x61, 0x1d, 0x53, 0x60, 0xdc, 0x82, 0x01, 0x35, 0x84, 0x60, 0x30, 0x1b, 0x61,
+    0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x60, 0x52, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1d, 0x8c, 0x60,
+    0xee, 0x82, 0x01, 0x35, 0x84, 0x60, 0x34, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x72,
+    0x52, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1d, 0xc6, 0x61, 0x01, 0x00, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x38, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0x84, 0x52, 0x7f, 0x0f, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61,
+    0x1e, 0x00, 0x61, 0x01, 0x12, 0x82, 0x01, 0x35, 0x84, 0x60, 0x3c, 0x1b, 0x61, 0x03, 0x76, 0x56,
+    0x5b, 0x61, 0x01, 0x96, 0x52, 0x7f, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1e, 0x3a, 0x61, 0x01, 0x24, 0x82,
+    0x01, 0x35, 0x84, 0x60, 0x40, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0xa8, 0x52, 0x7f,
+    0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x23, 0x52, 0x61, 0x1e, 0x74, 0x61, 0x01, 0x36, 0x82, 0x01, 0x35, 0x84, 0x60, 0x44, 0x1b,
+    0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0xba, 0x52, 0x7f, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1e, 0xae,
+    0x61, 0x01, 0x48, 0x82, 0x01, 0x35, 0x84, 0x60, 0x48, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61,
+    0x01, 0xcc, 0x52, 0x7f, 0x13, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1e, 0xe8, 0x61, 0x01, 0x5a, 0x82, 0x01, 0x35,
+    0x84, 0x60, 0x4c, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x01, 0xde, 0x52, 0x7f, 0x14, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23,
+    0x52, 0x61, 0x1f, 0x22, 0x61, 0x01, 0x6c, 0x82, 0x01, 0x35, 0x84, 0x60, 0x50, 0x1b, 0x61, 0x03,
+    0x76, 0x56, 0x5b, 0x61, 0x01, 0xf0, 0x52, 0x7f, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1f, 0x5c, 0x61, 0x01,
+    0x7e, 0x82, 0x01, 0x35, 0x84, 0x60, 0x54, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x02,
+    0x52, 0x7f, 0x16, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x1f, 0x96, 0x61, 0x01, 0x90, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x58, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x14, 0x52, 0x7f, 0x17, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61,
+    0x1f, 0xd0, 0x61, 0x01, 0xa2, 0x82, 0x01, 0x35, 0x84, 0x60, 0x5c, 0x1b, 0x61, 0x03, 0x76, 0x56,
+    0x5b, 0x61, 0x02, 0x26, 0x52, 0x7f, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x20, 0x0a, 0x61, 0x01, 0xb4, 0x82,
+    0x01, 0x35, 0x84, 0x60, 0x60, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x38, 0x52, 0x7f,
+    0x19, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x23, 0x52, 0x61, 0x20, 0x44, 0x61, 0x01, 0xc6, 0x82, 0x01, 0x35, 0x84, 0x60, 0x64, 0x1b,
+    0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x4a, 0x52, 0x7f, 0x1a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x20, 0x7e,
+    0x61, 0x01, 0xd8, 0x82, 0x01, 0x35, 0x84, 0x60, 0x68, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61,
+    0x02, 0x5c, 0x52, 0x7f, 0x1b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x20, 0xb8, 0x61, 0x01, 0xea, 0x82, 0x01, 0x35,
+    0x84, 0x60, 0x6c, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x6e, 0x52, 0x7f, 0x1c, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23,
+    0x52, 0x61, 0x20, 0xf2, 0x61, 0x01, 0xfc, 0x82, 0x01, 0x35, 0x84, 0x60, 0x70, 0x1b, 0x61, 0x03,
+    0x76, 0x56, 0x5b, 0x61, 0x02, 0x80, 0x52, 0x7f, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x21, 0x2c, 0x61, 0x02,
+    0x0e, 0x82, 0x01, 0x35, 0x84, 0x60, 0x74, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0x92,
+    0x52, 0x7f, 0x1e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x21, 0x66, 0x61, 0x02, 0x20, 0x82, 0x01, 0x35, 0x84, 0x60,
+    0x78, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0xa4, 0x52, 0x7f, 0x1f, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61,
+    0x21, 0xa0, 0x61, 0x02, 0x32, 0x82, 0x01, 0x35, 0x84, 0x60, 0x7c, 0x1b, 0x61, 0x03, 0x76, 0x56,
+    0x5b, 0x61, 0x02, 0xb6, 0x52, 0x7f, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x21, 0xda, 0x61, 0x02, 0x44, 0x82,
+    0x01, 0x35, 0x84, 0x60, 0x80, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0xc8, 0x52, 0x7f,
+    0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x23, 0x52, 0x61, 0x22, 0x14, 0x61, 0x02, 0x56, 0x82, 0x01, 0x35, 0x84, 0x60, 0x84, 0x1b,
+    0x61, 0x03, 0x76, 0x56, 0x5b, 0x61, 0x02, 0xda, 0x52, 0x7f, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x61, 0x22, 0x4e,
+    0x61, 0x02, 0x68, 0x82, 0x01, 0x35, 0x84, 0x60, 0x88, 0x1b, 0x61, 0x03, 0x76, 0x56, 0x5b, 0x61,
+    0x02, 0xec, 0x52, 0x7f, 0x23, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x23, 0x52, 0x01, 0x35, 0x90, 0x60, 0x8c, 0x1b, 0x61, 0x03, 0x76,
+    0x56, 0x5b, 0x61, 0x02, 0xfe, 0x52, 0x61, 0x02, 0xb0, 0x60, 0x60, 0x20, 0x91, 0x56, 0x5b, 0x82
+]⟩
+
+set_option maxRecDepth 20000 in
+/-- `wotsSlice = wotsSliceLit` (kernel `rfl`, same route as `path18Slice_eq_lit`). -/
+theorem wotsSlice_eq_lit : wotsSlice = wotsSliceLit := by
+  rfl
+
+theorem deployedBytecode_wots_split :
+    deployedBytecode = wotsPre ++ wotsSliceLit ++ wotsPost ∧ wotsPre.size = 6640 := by
+  refine ⟨?_, wotsPre_size⟩
+  rw [← wotsSlice_eq_lit]
+  exact deployedBytecode_eq_wots_append
+
+def chainLoPre : ByteArray :=
+  (((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4)) ++ (baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9)) ++ ((baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14)) ++ (baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19)) ++ (baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24)) ++ (baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29)))) ++ ((baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34)) ++ (baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39)) ++ ((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44)) ++ (baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49)) ++ (baChunk50 ++ (baChunk51 ++ (baChunk52 ++ (baChunk53 ++ baChunk54)))))))
+
+theorem chainLoPre_size : chainLoPre.size = 880 := by
+  unfold chainLoPre
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size]
+
+private def chainLoSliceB0 : ByteArray :=
+  ((((baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59)) ++ (baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64)) ++ (baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69)) ++ (baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74))) ++ ((baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79)) ++ (baChunk80 ++ baChunk81) ++ (baChunk82 ++ (baChunk83 ++ baChunk84)) ++ (baChunk85 ++ baChunk86) ++ (baChunk87 ++ (baChunk88 ++ baChunk89)) ++ (baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94)))) ++ (((baChunk95 ++ baChunk96) ++ (baChunk97 ++ (baChunk98 ++ baChunk99)) ++ (baChunk100 ++ baChunk101) ++ (baChunk102 ++ (baChunk103 ++ baChunk104)) ++ (baChunk105 ++ baChunk106) ++ (baChunk107 ++ (baChunk108 ++ baChunk109)) ++ (baChunk110 ++ baChunk111) ++ (baChunk112 ++ (baChunk113 ++ baChunk114))) ++ ((baChunk115 ++ baChunk116) ++ (baChunk117 ++ (baChunk118 ++ baChunk119)) ++ (baChunk120 ++ baChunk121) ++ (baChunk122 ++ (baChunk123 ++ baChunk124)) ++ (baChunk125 ++ baChunk126) ++ (baChunk127 ++ (baChunk128 ++ baChunk129)) ++ (baChunk130 ++ baChunk131) ++ (baChunk132 ++ (baChunk133 ++ baChunk134)))))
+
+private theorem chainLoSliceB0_size : chainLoSliceB0.size = 1280 := by
+  unfold chainLoSliceB0
+  simp only [ByteArray.size_append, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size]
+
+private def chainLoSliceB1 : ByteArray :=
+  ((((baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139)) ++ (baChunk140 ++ baChunk141) ++ (baChunk142 ++ (baChunk143 ++ baChunk144)) ++ (baChunk145 ++ baChunk146) ++ (baChunk147 ++ (baChunk148 ++ baChunk149)) ++ (baChunk150 ++ baChunk151) ++ (baChunk152 ++ (baChunk153 ++ baChunk154))) ++ ((baChunk155 ++ baChunk156) ++ (baChunk157 ++ (baChunk158 ++ baChunk159)) ++ (baChunk160 ++ baChunk161) ++ (baChunk162 ++ (baChunk163 ++ baChunk164)) ++ (baChunk165 ++ baChunk166) ++ (baChunk167 ++ (baChunk168 ++ baChunk169)) ++ (baChunk170 ++ baChunk171) ++ (baChunk172 ++ (baChunk173 ++ baChunk174)))) ++ (((baChunk175 ++ baChunk176) ++ (baChunk177 ++ (baChunk178 ++ baChunk179)) ++ (baChunk180 ++ baChunk181) ++ (baChunk182 ++ (baChunk183 ++ baChunk184)) ++ (baChunk185 ++ baChunk186) ++ (baChunk187 ++ (baChunk188 ++ baChunk189)) ++ (baChunk190 ++ baChunk191) ++ (baChunk192 ++ (baChunk193 ++ baChunk194))) ++ ((baChunk195 ++ baChunk196) ++ (baChunk197 ++ (baChunk198 ++ baChunk199)) ++ (baChunk200 ++ baChunk201) ++ (baChunk202 ++ (baChunk203 ++ baChunk204)) ++ (baChunk205 ++ baChunk206) ++ (baChunk207 ++ (baChunk208 ++ baChunk209)) ++ (baChunk210 ++ baChunk211) ++ (baChunk212 ++ (baChunk213 ++ baChunk214)))))
+
+private theorem chainLoSliceB1_size : chainLoSliceB1.size = 1280 := by
+  unfold chainLoSliceB1
+  simp only [ByteArray.size_append, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size]
+
+private def chainLoSliceB2 : ByteArray :=
+  ((baChunk215 ++ baChunk216) ++ (baChunk217 ++ (baChunk218 ++ baChunk219)) ++ (baChunk220 ++ baChunk221) ++ (baChunk222 ++ (baChunk223 ++ baChunk224)) ++ (baChunk225 ++ baChunk226) ++ (baChunk227 ++ (baChunk228 ++ baChunk229)) ++ (baChunk230 ++ baChunk231) ++ (baChunk232 ++ (baChunk233 ++ baChunk234)))
+
+private theorem chainLoSliceB2_size : chainLoSliceB2.size = 320 := by
+  unfold chainLoSliceB2
+  simp only [ByteArray.size_append, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size]
+
+def chainLoSlice : ByteArray :=
+  (chainLoSliceB0 ++ chainLoSliceB1) ++ chainLoSliceB2
+
+theorem chainLoSlice_size : chainLoSlice.size = 2880 := by
+  unfold chainLoSlice
+  simp only [ByteArray.size_append, chainLoSliceB0_size, chainLoSliceB1_size, chainLoSliceB2_size]
+
+private def chainLoPostB0 : ByteArray :=
+  ((((baChunk235 ++ baChunk236) ++ (baChunk237 ++ (baChunk238 ++ baChunk239)) ++ (baChunk240 ++ baChunk241) ++ (baChunk242 ++ (baChunk243 ++ baChunk244)) ++ (baChunk245 ++ baChunk246) ++ (baChunk247 ++ (baChunk248 ++ baChunk249)) ++ (baChunk250 ++ baChunk251) ++ (baChunk252 ++ (baChunk253 ++ baChunk254))) ++ ((baChunk255 ++ baChunk256) ++ (baChunk257 ++ (baChunk258 ++ baChunk259)) ++ (baChunk260 ++ baChunk261) ++ (baChunk262 ++ (baChunk263 ++ baChunk264)) ++ (baChunk265 ++ baChunk266) ++ (baChunk267 ++ (baChunk268 ++ baChunk269)) ++ (baChunk270 ++ baChunk271) ++ (baChunk272 ++ (baChunk273 ++ baChunk274)))) ++ (((baChunk275 ++ baChunk276) ++ (baChunk277 ++ (baChunk278 ++ baChunk279)) ++ (baChunk280 ++ baChunk281) ++ (baChunk282 ++ (baChunk283 ++ baChunk284)) ++ (baChunk285 ++ baChunk286) ++ (baChunk287 ++ (baChunk288 ++ baChunk289)) ++ (baChunk290 ++ baChunk291) ++ (baChunk292 ++ (baChunk293 ++ baChunk294))) ++ ((baChunk295 ++ baChunk296) ++ (baChunk297 ++ (baChunk298 ++ baChunk299)) ++ (baChunk300 ++ baChunk301) ++ (baChunk302 ++ (baChunk303 ++ baChunk304)) ++ (baChunk305 ++ baChunk306) ++ (baChunk307 ++ (baChunk308 ++ baChunk309)) ++ (baChunk310 ++ baChunk311) ++ (baChunk312 ++ (baChunk313 ++ baChunk314)))))
+
+private theorem chainLoPostB0_size : chainLoPostB0.size = 1280 := by
+  unfold chainLoPostB0
+  simp only [ByteArray.size_append, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size]
+
+private def chainLoPostB1 : ByteArray :=
+  ((((baChunk315 ++ baChunk316) ++ (baChunk317 ++ (baChunk318 ++ baChunk319)) ++ (baChunk320 ++ baChunk321) ++ (baChunk322 ++ (baChunk323 ++ baChunk324)) ++ (baChunk325 ++ baChunk326) ++ (baChunk327 ++ (baChunk328 ++ baChunk329)) ++ (baChunk330 ++ baChunk331) ++ (baChunk332 ++ (baChunk333 ++ baChunk334))) ++ ((baChunk335 ++ baChunk336) ++ (baChunk337 ++ (baChunk338 ++ baChunk339)) ++ (baChunk340 ++ baChunk341) ++ (baChunk342 ++ (baChunk343 ++ baChunk344)) ++ (baChunk345 ++ baChunk346) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)) ++ (baChunk350 ++ baChunk351) ++ (baChunk352 ++ (baChunk353 ++ baChunk354)))) ++ (((baChunk355 ++ baChunk356) ++ (baChunk357 ++ (baChunk358 ++ baChunk359)) ++ (baChunk360 ++ baChunk361) ++ (baChunk362 ++ (baChunk363 ++ baChunk364)) ++ (baChunk365 ++ baChunk366) ++ (baChunk367 ++ (baChunk368 ++ baChunk369)) ++ (baChunk370 ++ baChunk371) ++ (baChunk372 ++ (baChunk373 ++ baChunk374))) ++ ((baChunk375 ++ baChunk376) ++ (baChunk377 ++ (baChunk378 ++ baChunk379)) ++ (baChunk380 ++ baChunk381) ++ (baChunk382 ++ (baChunk383 ++ baChunk384)) ++ (baChunk385 ++ baChunk386) ++ (baChunk387 ++ (baChunk388 ++ baChunk389)) ++ (baChunk390 ++ baChunk391) ++ (baChunk392 ++ (baChunk393 ++ baChunk394)))))
+
+private theorem chainLoPostB1_size : chainLoPostB1.size = 1280 := by
+  unfold chainLoPostB1
+  simp only [ByteArray.size_append, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size]
+
+private def chainLoPostB2 : ByteArray :=
+  ((((baChunk395 ++ baChunk396) ++ (baChunk397 ++ (baChunk398 ++ baChunk399)) ++ (baChunk400 ++ baChunk401) ++ (baChunk402 ++ (baChunk403 ++ baChunk404)) ++ (baChunk405 ++ baChunk406) ++ (baChunk407 ++ (baChunk408 ++ baChunk409)) ++ (baChunk410 ++ baChunk411) ++ (baChunk412 ++ (baChunk413 ++ baChunk414))) ++ ((baChunk415 ++ baChunk416) ++ (baChunk417 ++ (baChunk418 ++ baChunk419)) ++ (baChunk420 ++ baChunk421) ++ (baChunk422 ++ (baChunk423 ++ baChunk424)) ++ (baChunk425 ++ baChunk426) ++ (baChunk427 ++ (baChunk428 ++ baChunk429)) ++ (baChunk430 ++ baChunk431) ++ (baChunk432 ++ (baChunk433 ++ baChunk434)))) ++ (((baChunk435 ++ baChunk436) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)) ++ (baChunk440 ++ baChunk441) ++ (baChunk442 ++ (baChunk443 ++ baChunk444)) ++ (baChunk445 ++ baChunk446) ++ (baChunk447 ++ (baChunk448 ++ baChunk449)) ++ (baChunk450 ++ baChunk451) ++ (baChunk452 ++ (baChunk453 ++ baChunk454))) ++ ((baChunk455 ++ baChunk456) ++ (baChunk457 ++ (baChunk458 ++ baChunk459)) ++ (baChunk460 ++ baChunk461) ++ (baChunk462 ++ (baChunk463 ++ baChunk464)) ++ (baChunk465 ++ baChunk466) ++ (baChunk467 ++ (baChunk468 ++ baChunk469)) ++ (baChunk470 ++ baChunk471) ++ (baChunk472 ++ (baChunk473 ++ baChunk474)))))
+
+private theorem chainLoPostB2_size : chainLoPostB2.size = 1280 := by
+  unfold chainLoPostB2
+  simp only [ByteArray.size_append, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size]
+
+private def chainLoPostB3 : ByteArray :=
+  ((((baChunk475 ++ baChunk476) ++ (baChunk477 ++ (baChunk478 ++ baChunk479)) ++ (baChunk480 ++ baChunk481) ++ (baChunk482 ++ (baChunk483 ++ baChunk484)) ++ (baChunk485 ++ baChunk486) ++ (baChunk487 ++ (baChunk488 ++ baChunk489)) ++ (baChunk490 ++ baChunk491) ++ (baChunk492 ++ (baChunk493 ++ baChunk494))) ++ ((baChunk495 ++ baChunk496) ++ (baChunk497 ++ (baChunk498 ++ baChunk499)) ++ (baChunk500 ++ baChunk501) ++ (baChunk502 ++ (baChunk503 ++ baChunk504)) ++ (baChunk505 ++ baChunk506) ++ (baChunk507 ++ (baChunk508 ++ baChunk509)) ++ (baChunk510 ++ baChunk511) ++ (baChunk512 ++ (baChunk513 ++ baChunk514)))) ++ (((baChunk515 ++ baChunk516) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)) ++ (baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524)) ++ (baChunk525 ++ baChunk526) ++ (baChunk527 ++ (baChunk528 ++ baChunk529)) ++ (baChunk530 ++ baChunk531) ++ (baChunk532 ++ (baChunk533 ++ baChunk534))) ++ ((baChunk535 ++ baChunk536) ++ (baChunk537 ++ (baChunk538 ++ baChunk539)) ++ (baChunk540 ++ baChunk541) ++ (baChunk542 ++ (baChunk543 ++ baChunk544)) ++ (baChunk545 ++ baChunk546) ++ (baChunk547 ++ (baChunk548 ++ baChunk549)) ++ (baChunk550 ++ baChunk551) ++ (baChunk552 ++ (baChunk553 ++ baChunk554)))))
+
+private theorem chainLoPostB3_size : chainLoPostB3.size = 1280 := by
+  unfold chainLoPostB3
+  simp only [ByteArray.size_append, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size, baChunk553_size, baChunk554_size]
+
+private def chainLoPostB4 : ByteArray :=
+  ((((baChunk555 ++ baChunk556) ++ (baChunk557 ++ (baChunk558 ++ baChunk559)) ++ (baChunk560 ++ baChunk561) ++ (baChunk562 ++ (baChunk563 ++ baChunk564)) ++ (baChunk565 ++ baChunk566) ++ (baChunk567 ++ (baChunk568 ++ baChunk569)) ++ (baChunk570 ++ baChunk571) ++ (baChunk572 ++ (baChunk573 ++ baChunk574))) ++ ((baChunk575 ++ baChunk576) ++ (baChunk577 ++ (baChunk578 ++ baChunk579)) ++ (baChunk580 ++ baChunk581) ++ (baChunk582 ++ (baChunk583 ++ baChunk584)) ++ (baChunk585 ++ baChunk586) ++ (baChunk587 ++ (baChunk588 ++ baChunk589)) ++ (baChunk590 ++ baChunk591) ++ (baChunk592 ++ (baChunk593 ++ baChunk594)))) ++ (((baChunk595 ++ baChunk596) ++ (baChunk597 ++ (baChunk598 ++ baChunk599)) ++ (baChunk600 ++ baChunk601) ++ (baChunk602 ++ (baChunk603 ++ baChunk604)) ++ (baChunk605 ++ baChunk606) ++ (baChunk607 ++ (baChunk608 ++ baChunk609)) ++ (baChunk610 ++ baChunk611) ++ (baChunk612 ++ (baChunk613 ++ baChunk614))) ++ ((baChunk615 ++ baChunk616) ++ (baChunk617 ++ (baChunk618 ++ baChunk619)) ++ (baChunk620 ++ baChunk621) ++ (baChunk622 ++ (baChunk623 ++ baChunk624)) ++ (baChunk625 ++ baChunk626) ++ (baChunk627 ++ (baChunk628 ++ baChunk629)) ++ (baChunk630 ++ baChunk631) ++ (baChunk632 ++ (baChunk633 ++ baChunk634)))))
+
+private theorem chainLoPostB4_size : chainLoPostB4.size = 1280 := by
+  unfold chainLoPostB4
+  simp only [ByteArray.size_append, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size, baChunk633_size, baChunk634_size]
+
+private def chainLoPostB5 : ByteArray :=
+  ((((baChunk635 ++ baChunk636) ++ (baChunk637 ++ (baChunk638 ++ baChunk639)) ++ (baChunk640 ++ baChunk641) ++ (baChunk642 ++ (baChunk643 ++ baChunk644)) ++ (baChunk645 ++ baChunk646) ++ (baChunk647 ++ (baChunk648 ++ baChunk649)) ++ (baChunk650 ++ baChunk651) ++ (baChunk652 ++ (baChunk653 ++ baChunk654))) ++ ((baChunk655 ++ baChunk656) ++ (baChunk657 ++ (baChunk658 ++ baChunk659)) ++ (baChunk660 ++ baChunk661) ++ (baChunk662 ++ (baChunk663 ++ baChunk664)) ++ (baChunk665 ++ baChunk666) ++ (baChunk667 ++ (baChunk668 ++ baChunk669)) ++ (baChunk670 ++ baChunk671) ++ (baChunk672 ++ (baChunk673 ++ baChunk674)))) ++ (((baChunk675 ++ baChunk676) ++ (baChunk677 ++ (baChunk678 ++ baChunk679)) ++ (baChunk680 ++ baChunk681) ++ (baChunk682 ++ (baChunk683 ++ baChunk684)) ++ (baChunk685 ++ baChunk686) ++ (baChunk687 ++ (baChunk688 ++ baChunk689)) ++ (baChunk690 ++ baChunk691) ++ (baChunk692 ++ (baChunk693 ++ baChunk694))) ++ ((baChunk695 ++ baChunk696) ++ (baChunk697 ++ (baChunk698 ++ baChunk699)) ++ (baChunk700 ++ baChunk701) ++ (baChunk702 ++ (baChunk703 ++ baChunk704)) ++ (baChunk705 ++ baChunk706) ++ (baChunk707 ++ (baChunk708 ++ baChunk709)) ++ (baChunk710 ++ baChunk711) ++ (baChunk712 ++ (baChunk713 ++ baChunk714)))))
+
+private theorem chainLoPostB5_size : chainLoPostB5.size = 1280 := by
+  unfold chainLoPostB5
+  simp only [ByteArray.size_append, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size, baChunk653_size, baChunk654_size, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size, baChunk686_size, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size, baChunk701_size, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size, baChunk713_size, baChunk714_size]
+
+private def chainLoPostB6 : ByteArray :=
+  (baChunk715 ++ (baChunk716 ++ (baChunk717 ++ (baChunk718 ++ (baChunk719 ++ (baChunk720 ++ (baChunk721 ++ (baChunk722 ++ baChunk723))))))))
+
+private theorem chainLoPostB6_size : chainLoPostB6.size = 142 := by
+  unfold chainLoPostB6
+  simp only [ByteArray.size_append, baChunk715_size, baChunk716_size, baChunk717_size, baChunk718_size, baChunk719_size, baChunk720_size, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def chainLoPost : ByteArray :=
+  ((chainLoPostB0 ++ chainLoPostB1) ++ (chainLoPostB2 ++ chainLoPostB3)) ++ ((chainLoPostB4 ++ chainLoPostB5) ++ chainLoPostB6)
+
+theorem chainLoPost_size : chainLoPost.size = 7822 := by
+  unfold chainLoPost
+  simp only [ByteArray.size_append, chainLoPostB0_size, chainLoPostB1_size, chainLoPostB2_size, chainLoPostB3_size, chainLoPostB4_size, chainLoPostB5_size, chainLoPostB6_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_chainLo_append :
+    deployedBytecode = chainLoPre ++ chainLoSlice ++ chainLoPost := by
+  unfold deployedBytecode chainLoPre chainLoSlice chainLoPost chainLoSliceB0 chainLoSliceB1 chainLoSliceB2 chainLoPostB0 chainLoPostB1 chainLoPostB2 chainLoPostB3 chainLoPostB4 chainLoPostB5 chainLoPostB6
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 2880-byte `ByteArray` for `baChunk55..baChunk234`. -/
+def chainLoSliceLit : ByteArray := ⟨#[
+    0x60, 0x4c, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0xb0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x10, 0x61, 0x05, 0xf5, 0x57, 0x7f, 0xe0,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81,
+    0x10, 0x61, 0x04, 0x1b, 0x57, 0x7f, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61, 0x03, 0xed, 0x57, 0x90, 0x56, 0x5b, 0x7f, 0x0e,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0xd0, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x10, 0x61,
+    0x04, 0x9c, 0x57, 0x50, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0xc0, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61,
+    0x05, 0x46, 0x57, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x10, 0x61, 0x0a, 0xf9, 0x57, 0x7f, 0x90, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x10,
+    0x61, 0x08, 0x48, 0x57, 0x7f, 0xa0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61, 0x07, 0x43, 0x57, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x90, 0x56, 0x5b, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61, 0x09, 0x9e, 0x57, 0x7f,
+    0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f,
+    0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x40, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x10, 0x61, 0x10, 0x81,
+    0x57, 0x7f, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x81, 0x10, 0x61, 0x0c, 0xce, 0x57, 0x50, 0x7f, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f,
+    0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x11, 0x61, 0x0e, 0xa5, 0x57, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+]⟩
+
+set_option maxRecDepth 20000 in
+/-- `chainLoSlice = chainLoSliceLit` (kernel `rfl`, same route as `wotsSlice_eq_lit`). -/
+theorem chainLoSlice_eq_lit : chainLoSlice = chainLoSliceLit := by
+  rfl
+
+theorem deployedBytecode_chainLo_split :
+    deployedBytecode = chainLoPre ++ chainLoSliceLit ++ chainLoPost ∧ chainLoPre.size = 880 := by
+  refine ⟨?_, chainLoPre_size⟩
+  rw [← chainLoSlice_eq_lit]
+  exact deployedBytecode_eq_chainLo_append
+
+private def chainHiPreB0 : ByteArray :=
+  ((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4)) ++ (baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9)) ++ (baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14)) ++ (baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19))) ++ ((baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24)) ++ (baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29)) ++ (baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34)) ++ (baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39)))) ++ (((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44)) ++ (baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49)) ++ (baChunk50 ++ baChunk51) ++ (baChunk52 ++ (baChunk53 ++ baChunk54)) ++ (baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59))) ++ ((baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64)) ++ (baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69)) ++ (baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74)) ++ (baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79)))))
+
+private theorem chainHiPreB0_size : chainHiPreB0.size = 1280 := by
+  unfold chainHiPreB0
+  simp only [ByteArray.size_append, baChunk0_size, baChunk1_size, baChunk2_size, baChunk3_size, baChunk4_size, baChunk5_size, baChunk6_size, baChunk7_size, baChunk8_size, baChunk9_size, baChunk10_size, baChunk11_size, baChunk12_size, baChunk13_size, baChunk14_size, baChunk15_size, baChunk16_size, baChunk17_size, baChunk18_size, baChunk19_size, baChunk20_size, baChunk21_size, baChunk22_size, baChunk23_size, baChunk24_size, baChunk25_size, baChunk26_size, baChunk27_size, baChunk28_size, baChunk29_size, baChunk30_size, baChunk31_size, baChunk32_size, baChunk33_size, baChunk34_size, baChunk35_size, baChunk36_size, baChunk37_size, baChunk38_size, baChunk39_size, baChunk40_size, baChunk41_size, baChunk42_size, baChunk43_size, baChunk44_size, baChunk45_size, baChunk46_size, baChunk47_size, baChunk48_size, baChunk49_size, baChunk50_size, baChunk51_size, baChunk52_size, baChunk53_size, baChunk54_size, baChunk55_size, baChunk56_size, baChunk57_size, baChunk58_size, baChunk59_size, baChunk60_size, baChunk61_size, baChunk62_size, baChunk63_size, baChunk64_size, baChunk65_size, baChunk66_size, baChunk67_size, baChunk68_size, baChunk69_size, baChunk70_size, baChunk71_size, baChunk72_size, baChunk73_size, baChunk74_size, baChunk75_size, baChunk76_size, baChunk77_size, baChunk78_size, baChunk79_size]
+
+private def chainHiPreB1 : ByteArray :=
+  ((((baChunk80 ++ baChunk81) ++ (baChunk82 ++ (baChunk83 ++ baChunk84)) ++ (baChunk85 ++ baChunk86) ++ (baChunk87 ++ (baChunk88 ++ baChunk89)) ++ (baChunk90 ++ baChunk91) ++ (baChunk92 ++ (baChunk93 ++ baChunk94)) ++ (baChunk95 ++ baChunk96) ++ (baChunk97 ++ (baChunk98 ++ baChunk99))) ++ ((baChunk100 ++ baChunk101) ++ (baChunk102 ++ (baChunk103 ++ baChunk104)) ++ (baChunk105 ++ baChunk106) ++ (baChunk107 ++ (baChunk108 ++ baChunk109)) ++ (baChunk110 ++ baChunk111) ++ (baChunk112 ++ (baChunk113 ++ baChunk114)) ++ (baChunk115 ++ baChunk116) ++ (baChunk117 ++ (baChunk118 ++ baChunk119)))) ++ (((baChunk120 ++ baChunk121) ++ (baChunk122 ++ (baChunk123 ++ baChunk124)) ++ (baChunk125 ++ baChunk126) ++ (baChunk127 ++ (baChunk128 ++ baChunk129)) ++ (baChunk130 ++ baChunk131) ++ (baChunk132 ++ (baChunk133 ++ baChunk134)) ++ (baChunk135 ++ baChunk136) ++ (baChunk137 ++ (baChunk138 ++ baChunk139))) ++ ((baChunk140 ++ baChunk141) ++ (baChunk142 ++ (baChunk143 ++ baChunk144)) ++ (baChunk145 ++ baChunk146) ++ (baChunk147 ++ (baChunk148 ++ baChunk149)) ++ (baChunk150 ++ baChunk151) ++ (baChunk152 ++ (baChunk153 ++ baChunk154)) ++ (baChunk155 ++ baChunk156) ++ (baChunk157 ++ (baChunk158 ++ baChunk159)))))
+
+private theorem chainHiPreB1_size : chainHiPreB1.size = 1280 := by
+  unfold chainHiPreB1
+  simp only [ByteArray.size_append, baChunk80_size, baChunk81_size, baChunk82_size, baChunk83_size, baChunk84_size, baChunk85_size, baChunk86_size, baChunk87_size, baChunk88_size, baChunk89_size, baChunk90_size, baChunk91_size, baChunk92_size, baChunk93_size, baChunk94_size, baChunk95_size, baChunk96_size, baChunk97_size, baChunk98_size, baChunk99_size, baChunk100_size, baChunk101_size, baChunk102_size, baChunk103_size, baChunk104_size, baChunk105_size, baChunk106_size, baChunk107_size, baChunk108_size, baChunk109_size, baChunk110_size, baChunk111_size, baChunk112_size, baChunk113_size, baChunk114_size, baChunk115_size, baChunk116_size, baChunk117_size, baChunk118_size, baChunk119_size, baChunk120_size, baChunk121_size, baChunk122_size, baChunk123_size, baChunk124_size, baChunk125_size, baChunk126_size, baChunk127_size, baChunk128_size, baChunk129_size, baChunk130_size, baChunk131_size, baChunk132_size, baChunk133_size, baChunk134_size, baChunk135_size, baChunk136_size, baChunk137_size, baChunk138_size, baChunk139_size, baChunk140_size, baChunk141_size, baChunk142_size, baChunk143_size, baChunk144_size, baChunk145_size, baChunk146_size, baChunk147_size, baChunk148_size, baChunk149_size, baChunk150_size, baChunk151_size, baChunk152_size, baChunk153_size, baChunk154_size, baChunk155_size, baChunk156_size, baChunk157_size, baChunk158_size, baChunk159_size]
+
+private def chainHiPreB2 : ByteArray :=
+  ((((baChunk160 ++ baChunk161) ++ (baChunk162 ++ (baChunk163 ++ baChunk164)) ++ (baChunk165 ++ baChunk166) ++ (baChunk167 ++ (baChunk168 ++ baChunk169)) ++ (baChunk170 ++ baChunk171) ++ (baChunk172 ++ (baChunk173 ++ baChunk174)) ++ (baChunk175 ++ baChunk176) ++ (baChunk177 ++ (baChunk178 ++ baChunk179))) ++ ((baChunk180 ++ baChunk181) ++ (baChunk182 ++ (baChunk183 ++ baChunk184)) ++ (baChunk185 ++ baChunk186) ++ (baChunk187 ++ (baChunk188 ++ baChunk189)) ++ (baChunk190 ++ baChunk191) ++ (baChunk192 ++ (baChunk193 ++ baChunk194)) ++ (baChunk195 ++ baChunk196) ++ (baChunk197 ++ (baChunk198 ++ baChunk199)))) ++ ((baChunk200 ++ baChunk201) ++ (baChunk202 ++ (baChunk203 ++ baChunk204)) ++ (baChunk205 ++ baChunk206) ++ (baChunk207 ++ (baChunk208 ++ baChunk209)) ++ (baChunk210 ++ baChunk211) ++ (baChunk212 ++ (baChunk213 ++ baChunk214)) ++ (baChunk215 ++ baChunk216) ++ (baChunk217 ++ (baChunk218 ++ baChunk219))))
+
+private theorem chainHiPreB2_size : chainHiPreB2.size = 960 := by
+  unfold chainHiPreB2
+  simp only [ByteArray.size_append, baChunk160_size, baChunk161_size, baChunk162_size, baChunk163_size, baChunk164_size, baChunk165_size, baChunk166_size, baChunk167_size, baChunk168_size, baChunk169_size, baChunk170_size, baChunk171_size, baChunk172_size, baChunk173_size, baChunk174_size, baChunk175_size, baChunk176_size, baChunk177_size, baChunk178_size, baChunk179_size, baChunk180_size, baChunk181_size, baChunk182_size, baChunk183_size, baChunk184_size, baChunk185_size, baChunk186_size, baChunk187_size, baChunk188_size, baChunk189_size, baChunk190_size, baChunk191_size, baChunk192_size, baChunk193_size, baChunk194_size, baChunk195_size, baChunk196_size, baChunk197_size, baChunk198_size, baChunk199_size, baChunk200_size, baChunk201_size, baChunk202_size, baChunk203_size, baChunk204_size, baChunk205_size, baChunk206_size, baChunk207_size, baChunk208_size, baChunk209_size, baChunk210_size, baChunk211_size, baChunk212_size, baChunk213_size, baChunk214_size, baChunk215_size, baChunk216_size, baChunk217_size, baChunk218_size, baChunk219_size]
+
+private def chainHiPreB3 : ByteArray :=
+  ((baChunk220 ++ baChunk221) ++ (baChunk222 ++ (baChunk223 ++ baChunk224)) ++ (baChunk225 ++ baChunk226) ++ (baChunk227 ++ (baChunk228 ++ baChunk229)) ++ (baChunk230 ++ baChunk231) ++ (baChunk232 ++ (baChunk233 ++ baChunk234)))
+
+private theorem chainHiPreB3_size : chainHiPreB3.size = 240 := by
+  unfold chainHiPreB3
+  simp only [ByteArray.size_append, baChunk220_size, baChunk221_size, baChunk222_size, baChunk223_size, baChunk224_size, baChunk225_size, baChunk226_size, baChunk227_size, baChunk228_size, baChunk229_size, baChunk230_size, baChunk231_size, baChunk232_size, baChunk233_size, baChunk234_size]
+
+def chainHiPre : ByteArray :=
+  (chainHiPreB0 ++ chainHiPreB1) ++ (chainHiPreB2 ++ chainHiPreB3)
+
+theorem chainHiPre_size : chainHiPre.size = 3760 := by
+  unfold chainHiPre
+  simp only [ByteArray.size_append, chainHiPreB0_size, chainHiPreB1_size, chainHiPreB2_size, chainHiPreB3_size]
+
+private def chainHiSliceB0 : ByteArray :=
+  ((((baChunk235 ++ baChunk236) ++ (baChunk237 ++ (baChunk238 ++ baChunk239)) ++ (baChunk240 ++ baChunk241) ++ (baChunk242 ++ (baChunk243 ++ baChunk244)) ++ (baChunk245 ++ baChunk246) ++ (baChunk247 ++ (baChunk248 ++ baChunk249)) ++ (baChunk250 ++ baChunk251) ++ (baChunk252 ++ (baChunk253 ++ baChunk254))) ++ ((baChunk255 ++ baChunk256) ++ (baChunk257 ++ (baChunk258 ++ baChunk259)) ++ (baChunk260 ++ baChunk261) ++ (baChunk262 ++ (baChunk263 ++ baChunk264)) ++ (baChunk265 ++ baChunk266) ++ (baChunk267 ++ (baChunk268 ++ baChunk269)) ++ (baChunk270 ++ baChunk271) ++ (baChunk272 ++ (baChunk273 ++ baChunk274)))) ++ (((baChunk275 ++ baChunk276) ++ (baChunk277 ++ (baChunk278 ++ baChunk279)) ++ (baChunk280 ++ baChunk281) ++ (baChunk282 ++ (baChunk283 ++ baChunk284)) ++ (baChunk285 ++ baChunk286) ++ (baChunk287 ++ (baChunk288 ++ baChunk289)) ++ (baChunk290 ++ baChunk291) ++ (baChunk292 ++ (baChunk293 ++ baChunk294))) ++ ((baChunk295 ++ baChunk296) ++ (baChunk297 ++ (baChunk298 ++ baChunk299)) ++ (baChunk300 ++ baChunk301) ++ (baChunk302 ++ (baChunk303 ++ baChunk304)) ++ (baChunk305 ++ baChunk306) ++ (baChunk307 ++ (baChunk308 ++ baChunk309)) ++ (baChunk310 ++ baChunk311) ++ (baChunk312 ++ (baChunk313 ++ baChunk314)))))
+
+private theorem chainHiSliceB0_size : chainHiSliceB0.size = 1280 := by
+  unfold chainHiSliceB0
+  simp only [ByteArray.size_append, baChunk235_size, baChunk236_size, baChunk237_size, baChunk238_size, baChunk239_size, baChunk240_size, baChunk241_size, baChunk242_size, baChunk243_size, baChunk244_size, baChunk245_size, baChunk246_size, baChunk247_size, baChunk248_size, baChunk249_size, baChunk250_size, baChunk251_size, baChunk252_size, baChunk253_size, baChunk254_size, baChunk255_size, baChunk256_size, baChunk257_size, baChunk258_size, baChunk259_size, baChunk260_size, baChunk261_size, baChunk262_size, baChunk263_size, baChunk264_size, baChunk265_size, baChunk266_size, baChunk267_size, baChunk268_size, baChunk269_size, baChunk270_size, baChunk271_size, baChunk272_size, baChunk273_size, baChunk274_size, baChunk275_size, baChunk276_size, baChunk277_size, baChunk278_size, baChunk279_size, baChunk280_size, baChunk281_size, baChunk282_size, baChunk283_size, baChunk284_size, baChunk285_size, baChunk286_size, baChunk287_size, baChunk288_size, baChunk289_size, baChunk290_size, baChunk291_size, baChunk292_size, baChunk293_size, baChunk294_size, baChunk295_size, baChunk296_size, baChunk297_size, baChunk298_size, baChunk299_size, baChunk300_size, baChunk301_size, baChunk302_size, baChunk303_size, baChunk304_size, baChunk305_size, baChunk306_size, baChunk307_size, baChunk308_size, baChunk309_size, baChunk310_size, baChunk311_size, baChunk312_size, baChunk313_size, baChunk314_size]
+
+private def chainHiSliceB1 : ByteArray :=
+  ((((baChunk315 ++ baChunk316) ++ (baChunk317 ++ (baChunk318 ++ baChunk319)) ++ (baChunk320 ++ baChunk321) ++ (baChunk322 ++ (baChunk323 ++ baChunk324)) ++ (baChunk325 ++ baChunk326) ++ (baChunk327 ++ (baChunk328 ++ baChunk329)) ++ (baChunk330 ++ baChunk331) ++ (baChunk332 ++ (baChunk333 ++ baChunk334))) ++ ((baChunk335 ++ baChunk336) ++ (baChunk337 ++ (baChunk338 ++ baChunk339)) ++ (baChunk340 ++ baChunk341) ++ (baChunk342 ++ (baChunk343 ++ baChunk344)) ++ (baChunk345 ++ baChunk346) ++ (baChunk347 ++ (baChunk348 ++ baChunk349)) ++ (baChunk350 ++ baChunk351) ++ (baChunk352 ++ (baChunk353 ++ baChunk354)))) ++ (((baChunk355 ++ baChunk356) ++ (baChunk357 ++ (baChunk358 ++ baChunk359)) ++ (baChunk360 ++ baChunk361) ++ (baChunk362 ++ (baChunk363 ++ baChunk364)) ++ (baChunk365 ++ baChunk366) ++ (baChunk367 ++ (baChunk368 ++ baChunk369)) ++ (baChunk370 ++ baChunk371) ++ (baChunk372 ++ (baChunk373 ++ baChunk374))) ++ ((baChunk375 ++ baChunk376) ++ (baChunk377 ++ (baChunk378 ++ baChunk379)) ++ (baChunk380 ++ baChunk381) ++ (baChunk382 ++ (baChunk383 ++ baChunk384)) ++ (baChunk385 ++ baChunk386) ++ (baChunk387 ++ (baChunk388 ++ baChunk389)) ++ (baChunk390 ++ baChunk391) ++ (baChunk392 ++ (baChunk393 ++ baChunk394)))))
+
+private theorem chainHiSliceB1_size : chainHiSliceB1.size = 1280 := by
+  unfold chainHiSliceB1
+  simp only [ByteArray.size_append, baChunk315_size, baChunk316_size, baChunk317_size, baChunk318_size, baChunk319_size, baChunk320_size, baChunk321_size, baChunk322_size, baChunk323_size, baChunk324_size, baChunk325_size, baChunk326_size, baChunk327_size, baChunk328_size, baChunk329_size, baChunk330_size, baChunk331_size, baChunk332_size, baChunk333_size, baChunk334_size, baChunk335_size, baChunk336_size, baChunk337_size, baChunk338_size, baChunk339_size, baChunk340_size, baChunk341_size, baChunk342_size, baChunk343_size, baChunk344_size, baChunk345_size, baChunk346_size, baChunk347_size, baChunk348_size, baChunk349_size, baChunk350_size, baChunk351_size, baChunk352_size, baChunk353_size, baChunk354_size, baChunk355_size, baChunk356_size, baChunk357_size, baChunk358_size, baChunk359_size, baChunk360_size, baChunk361_size, baChunk362_size, baChunk363_size, baChunk364_size, baChunk365_size, baChunk366_size, baChunk367_size, baChunk368_size, baChunk369_size, baChunk370_size, baChunk371_size, baChunk372_size, baChunk373_size, baChunk374_size, baChunk375_size, baChunk376_size, baChunk377_size, baChunk378_size, baChunk379_size, baChunk380_size, baChunk381_size, baChunk382_size, baChunk383_size, baChunk384_size, baChunk385_size, baChunk386_size, baChunk387_size, baChunk388_size, baChunk389_size, baChunk390_size, baChunk391_size, baChunk392_size, baChunk393_size, baChunk394_size]
+
+private def chainHiSliceB2 : ByteArray :=
+  ((baChunk395 ++ baChunk396) ++ (baChunk397 ++ (baChunk398 ++ baChunk399)) ++ (baChunk400 ++ baChunk401) ++ (baChunk402 ++ (baChunk403 ++ baChunk404)) ++ (baChunk405 ++ baChunk406) ++ (baChunk407 ++ (baChunk408 ++ baChunk409)) ++ (baChunk410 ++ baChunk411) ++ (baChunk412 ++ (baChunk413 ++ baChunk414)))
+
+private theorem chainHiSliceB2_size : chainHiSliceB2.size = 320 := by
+  unfold chainHiSliceB2
+  simp only [ByteArray.size_append, baChunk395_size, baChunk396_size, baChunk397_size, baChunk398_size, baChunk399_size, baChunk400_size, baChunk401_size, baChunk402_size, baChunk403_size, baChunk404_size, baChunk405_size, baChunk406_size, baChunk407_size, baChunk408_size, baChunk409_size, baChunk410_size, baChunk411_size, baChunk412_size, baChunk413_size, baChunk414_size]
+
+def chainHiSlice : ByteArray :=
+  (chainHiSliceB0 ++ chainHiSliceB1) ++ chainHiSliceB2
+
+theorem chainHiSlice_size : chainHiSlice.size = 2880 := by
+  unfold chainHiSlice
+  simp only [ByteArray.size_append, chainHiSliceB0_size, chainHiSliceB1_size, chainHiSliceB2_size]
+
+private def chainHiPostB0 : ByteArray :=
+  ((((baChunk415 ++ baChunk416) ++ (baChunk417 ++ (baChunk418 ++ baChunk419)) ++ (baChunk420 ++ baChunk421) ++ (baChunk422 ++ (baChunk423 ++ baChunk424)) ++ (baChunk425 ++ baChunk426) ++ (baChunk427 ++ (baChunk428 ++ baChunk429)) ++ (baChunk430 ++ baChunk431) ++ (baChunk432 ++ (baChunk433 ++ baChunk434))) ++ ((baChunk435 ++ baChunk436) ++ (baChunk437 ++ (baChunk438 ++ baChunk439)) ++ (baChunk440 ++ baChunk441) ++ (baChunk442 ++ (baChunk443 ++ baChunk444)) ++ (baChunk445 ++ baChunk446) ++ (baChunk447 ++ (baChunk448 ++ baChunk449)) ++ (baChunk450 ++ baChunk451) ++ (baChunk452 ++ (baChunk453 ++ baChunk454)))) ++ (((baChunk455 ++ baChunk456) ++ (baChunk457 ++ (baChunk458 ++ baChunk459)) ++ (baChunk460 ++ baChunk461) ++ (baChunk462 ++ (baChunk463 ++ baChunk464)) ++ (baChunk465 ++ baChunk466) ++ (baChunk467 ++ (baChunk468 ++ baChunk469)) ++ (baChunk470 ++ baChunk471) ++ (baChunk472 ++ (baChunk473 ++ baChunk474))) ++ ((baChunk475 ++ baChunk476) ++ (baChunk477 ++ (baChunk478 ++ baChunk479)) ++ (baChunk480 ++ baChunk481) ++ (baChunk482 ++ (baChunk483 ++ baChunk484)) ++ (baChunk485 ++ baChunk486) ++ (baChunk487 ++ (baChunk488 ++ baChunk489)) ++ (baChunk490 ++ baChunk491) ++ (baChunk492 ++ (baChunk493 ++ baChunk494)))))
+
+private theorem chainHiPostB0_size : chainHiPostB0.size = 1280 := by
+  unfold chainHiPostB0
+  simp only [ByteArray.size_append, baChunk415_size, baChunk416_size, baChunk417_size, baChunk418_size, baChunk419_size, baChunk420_size, baChunk421_size, baChunk422_size, baChunk423_size, baChunk424_size, baChunk425_size, baChunk426_size, baChunk427_size, baChunk428_size, baChunk429_size, baChunk430_size, baChunk431_size, baChunk432_size, baChunk433_size, baChunk434_size, baChunk435_size, baChunk436_size, baChunk437_size, baChunk438_size, baChunk439_size, baChunk440_size, baChunk441_size, baChunk442_size, baChunk443_size, baChunk444_size, baChunk445_size, baChunk446_size, baChunk447_size, baChunk448_size, baChunk449_size, baChunk450_size, baChunk451_size, baChunk452_size, baChunk453_size, baChunk454_size, baChunk455_size, baChunk456_size, baChunk457_size, baChunk458_size, baChunk459_size, baChunk460_size, baChunk461_size, baChunk462_size, baChunk463_size, baChunk464_size, baChunk465_size, baChunk466_size, baChunk467_size, baChunk468_size, baChunk469_size, baChunk470_size, baChunk471_size, baChunk472_size, baChunk473_size, baChunk474_size, baChunk475_size, baChunk476_size, baChunk477_size, baChunk478_size, baChunk479_size, baChunk480_size, baChunk481_size, baChunk482_size, baChunk483_size, baChunk484_size, baChunk485_size, baChunk486_size, baChunk487_size, baChunk488_size, baChunk489_size, baChunk490_size, baChunk491_size, baChunk492_size, baChunk493_size, baChunk494_size]
+
+private def chainHiPostB1 : ByteArray :=
+  ((((baChunk495 ++ baChunk496) ++ (baChunk497 ++ (baChunk498 ++ baChunk499)) ++ (baChunk500 ++ baChunk501) ++ (baChunk502 ++ (baChunk503 ++ baChunk504)) ++ (baChunk505 ++ baChunk506) ++ (baChunk507 ++ (baChunk508 ++ baChunk509)) ++ (baChunk510 ++ baChunk511) ++ (baChunk512 ++ (baChunk513 ++ baChunk514))) ++ ((baChunk515 ++ baChunk516) ++ (baChunk517 ++ (baChunk518 ++ baChunk519)) ++ (baChunk520 ++ baChunk521) ++ (baChunk522 ++ (baChunk523 ++ baChunk524)) ++ (baChunk525 ++ baChunk526) ++ (baChunk527 ++ (baChunk528 ++ baChunk529)) ++ (baChunk530 ++ baChunk531) ++ (baChunk532 ++ (baChunk533 ++ baChunk534)))) ++ (((baChunk535 ++ baChunk536) ++ (baChunk537 ++ (baChunk538 ++ baChunk539)) ++ (baChunk540 ++ baChunk541) ++ (baChunk542 ++ (baChunk543 ++ baChunk544)) ++ (baChunk545 ++ baChunk546) ++ (baChunk547 ++ (baChunk548 ++ baChunk549)) ++ (baChunk550 ++ baChunk551) ++ (baChunk552 ++ (baChunk553 ++ baChunk554))) ++ ((baChunk555 ++ baChunk556) ++ (baChunk557 ++ (baChunk558 ++ baChunk559)) ++ (baChunk560 ++ baChunk561) ++ (baChunk562 ++ (baChunk563 ++ baChunk564)) ++ (baChunk565 ++ baChunk566) ++ (baChunk567 ++ (baChunk568 ++ baChunk569)) ++ (baChunk570 ++ baChunk571) ++ (baChunk572 ++ (baChunk573 ++ baChunk574)))))
+
+private theorem chainHiPostB1_size : chainHiPostB1.size = 1280 := by
+  unfold chainHiPostB1
+  simp only [ByteArray.size_append, baChunk495_size, baChunk496_size, baChunk497_size, baChunk498_size, baChunk499_size, baChunk500_size, baChunk501_size, baChunk502_size, baChunk503_size, baChunk504_size, baChunk505_size, baChunk506_size, baChunk507_size, baChunk508_size, baChunk509_size, baChunk510_size, baChunk511_size, baChunk512_size, baChunk513_size, baChunk514_size, baChunk515_size, baChunk516_size, baChunk517_size, baChunk518_size, baChunk519_size, baChunk520_size, baChunk521_size, baChunk522_size, baChunk523_size, baChunk524_size, baChunk525_size, baChunk526_size, baChunk527_size, baChunk528_size, baChunk529_size, baChunk530_size, baChunk531_size, baChunk532_size, baChunk533_size, baChunk534_size, baChunk535_size, baChunk536_size, baChunk537_size, baChunk538_size, baChunk539_size, baChunk540_size, baChunk541_size, baChunk542_size, baChunk543_size, baChunk544_size, baChunk545_size, baChunk546_size, baChunk547_size, baChunk548_size, baChunk549_size, baChunk550_size, baChunk551_size, baChunk552_size, baChunk553_size, baChunk554_size, baChunk555_size, baChunk556_size, baChunk557_size, baChunk558_size, baChunk559_size, baChunk560_size, baChunk561_size, baChunk562_size, baChunk563_size, baChunk564_size, baChunk565_size, baChunk566_size, baChunk567_size, baChunk568_size, baChunk569_size, baChunk570_size, baChunk571_size, baChunk572_size, baChunk573_size, baChunk574_size]
+
+private def chainHiPostB2 : ByteArray :=
+  ((((baChunk575 ++ baChunk576) ++ (baChunk577 ++ (baChunk578 ++ baChunk579)) ++ (baChunk580 ++ baChunk581) ++ (baChunk582 ++ (baChunk583 ++ baChunk584)) ++ (baChunk585 ++ baChunk586) ++ (baChunk587 ++ (baChunk588 ++ baChunk589)) ++ (baChunk590 ++ baChunk591) ++ (baChunk592 ++ (baChunk593 ++ baChunk594))) ++ ((baChunk595 ++ baChunk596) ++ (baChunk597 ++ (baChunk598 ++ baChunk599)) ++ (baChunk600 ++ baChunk601) ++ (baChunk602 ++ (baChunk603 ++ baChunk604)) ++ (baChunk605 ++ baChunk606) ++ (baChunk607 ++ (baChunk608 ++ baChunk609)) ++ (baChunk610 ++ baChunk611) ++ (baChunk612 ++ (baChunk613 ++ baChunk614)))) ++ (((baChunk615 ++ baChunk616) ++ (baChunk617 ++ (baChunk618 ++ baChunk619)) ++ (baChunk620 ++ baChunk621) ++ (baChunk622 ++ (baChunk623 ++ baChunk624)) ++ (baChunk625 ++ baChunk626) ++ (baChunk627 ++ (baChunk628 ++ baChunk629)) ++ (baChunk630 ++ baChunk631) ++ (baChunk632 ++ (baChunk633 ++ baChunk634))) ++ ((baChunk635 ++ baChunk636) ++ (baChunk637 ++ (baChunk638 ++ baChunk639)) ++ (baChunk640 ++ baChunk641) ++ (baChunk642 ++ (baChunk643 ++ baChunk644)) ++ (baChunk645 ++ baChunk646) ++ (baChunk647 ++ (baChunk648 ++ baChunk649)) ++ (baChunk650 ++ baChunk651) ++ (baChunk652 ++ (baChunk653 ++ baChunk654)))))
+
+private theorem chainHiPostB2_size : chainHiPostB2.size = 1280 := by
+  unfold chainHiPostB2
+  simp only [ByteArray.size_append, baChunk575_size, baChunk576_size, baChunk577_size, baChunk578_size, baChunk579_size, baChunk580_size, baChunk581_size, baChunk582_size, baChunk583_size, baChunk584_size, baChunk585_size, baChunk586_size, baChunk587_size, baChunk588_size, baChunk589_size, baChunk590_size, baChunk591_size, baChunk592_size, baChunk593_size, baChunk594_size, baChunk595_size, baChunk596_size, baChunk597_size, baChunk598_size, baChunk599_size, baChunk600_size, baChunk601_size, baChunk602_size, baChunk603_size, baChunk604_size, baChunk605_size, baChunk606_size, baChunk607_size, baChunk608_size, baChunk609_size, baChunk610_size, baChunk611_size, baChunk612_size, baChunk613_size, baChunk614_size, baChunk615_size, baChunk616_size, baChunk617_size, baChunk618_size, baChunk619_size, baChunk620_size, baChunk621_size, baChunk622_size, baChunk623_size, baChunk624_size, baChunk625_size, baChunk626_size, baChunk627_size, baChunk628_size, baChunk629_size, baChunk630_size, baChunk631_size, baChunk632_size, baChunk633_size, baChunk634_size, baChunk635_size, baChunk636_size, baChunk637_size, baChunk638_size, baChunk639_size, baChunk640_size, baChunk641_size, baChunk642_size, baChunk643_size, baChunk644_size, baChunk645_size, baChunk646_size, baChunk647_size, baChunk648_size, baChunk649_size, baChunk650_size, baChunk651_size, baChunk652_size, baChunk653_size, baChunk654_size]
+
+private def chainHiPostB3 : ByteArray :=
+  ((((baChunk655 ++ baChunk656) ++ (baChunk657 ++ (baChunk658 ++ baChunk659)) ++ (baChunk660 ++ baChunk661) ++ (baChunk662 ++ (baChunk663 ++ baChunk664)) ++ (baChunk665 ++ baChunk666) ++ (baChunk667 ++ (baChunk668 ++ baChunk669)) ++ (baChunk670 ++ baChunk671) ++ (baChunk672 ++ (baChunk673 ++ baChunk674))) ++ ((baChunk675 ++ baChunk676) ++ (baChunk677 ++ (baChunk678 ++ baChunk679)) ++ (baChunk680 ++ baChunk681) ++ (baChunk682 ++ (baChunk683 ++ baChunk684)) ++ (baChunk685 ++ baChunk686) ++ (baChunk687 ++ (baChunk688 ++ baChunk689)) ++ (baChunk690 ++ baChunk691) ++ (baChunk692 ++ (baChunk693 ++ baChunk694)))) ++ ((baChunk695 ++ baChunk696) ++ (baChunk697 ++ (baChunk698 ++ baChunk699)) ++ (baChunk700 ++ baChunk701) ++ (baChunk702 ++ (baChunk703 ++ baChunk704)) ++ (baChunk705 ++ baChunk706) ++ (baChunk707 ++ (baChunk708 ++ baChunk709)) ++ (baChunk710 ++ baChunk711) ++ (baChunk712 ++ (baChunk713 ++ baChunk714))))
+
+private theorem chainHiPostB3_size : chainHiPostB3.size = 960 := by
+  unfold chainHiPostB3
+  simp only [ByteArray.size_append, baChunk655_size, baChunk656_size, baChunk657_size, baChunk658_size, baChunk659_size, baChunk660_size, baChunk661_size, baChunk662_size, baChunk663_size, baChunk664_size, baChunk665_size, baChunk666_size, baChunk667_size, baChunk668_size, baChunk669_size, baChunk670_size, baChunk671_size, baChunk672_size, baChunk673_size, baChunk674_size, baChunk675_size, baChunk676_size, baChunk677_size, baChunk678_size, baChunk679_size, baChunk680_size, baChunk681_size, baChunk682_size, baChunk683_size, baChunk684_size, baChunk685_size, baChunk686_size, baChunk687_size, baChunk688_size, baChunk689_size, baChunk690_size, baChunk691_size, baChunk692_size, baChunk693_size, baChunk694_size, baChunk695_size, baChunk696_size, baChunk697_size, baChunk698_size, baChunk699_size, baChunk700_size, baChunk701_size, baChunk702_size, baChunk703_size, baChunk704_size, baChunk705_size, baChunk706_size, baChunk707_size, baChunk708_size, baChunk709_size, baChunk710_size, baChunk711_size, baChunk712_size, baChunk713_size, baChunk714_size]
+
+private def chainHiPostB4 : ByteArray :=
+  (baChunk715 ++ (baChunk716 ++ (baChunk717 ++ (baChunk718 ++ (baChunk719 ++ (baChunk720 ++ (baChunk721 ++ (baChunk722 ++ baChunk723))))))))
+
+private theorem chainHiPostB4_size : chainHiPostB4.size = 142 := by
+  unfold chainHiPostB4
+  simp only [ByteArray.size_append, baChunk715_size, baChunk716_size, baChunk717_size, baChunk718_size, baChunk719_size, baChunk720_size, baChunk721_size, baChunk722_size, baChunk723_size]
+
+def chainHiPost : ByteArray :=
+  (chainHiPostB0 ++ chainHiPostB1) ++ (chainHiPostB2 ++ (chainHiPostB3 ++ chainHiPostB4))
+
+theorem chainHiPost_size : chainHiPost.size = 4942 := by
+  unfold chainHiPost
+  simp only [ByteArray.size_append, chainHiPostB0_size, chainHiPostB1_size, chainHiPostB2_size, chainHiPostB3_size, chainHiPostB4_size]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 2000000 in
+theorem deployedBytecode_eq_chainHi_append :
+    deployedBytecode = chainHiPre ++ chainHiSlice ++ chainHiPost := by
+  unfold deployedBytecode chainHiPre chainHiSlice chainHiPost chainHiPreB0 chainHiPreB1 chainHiPreB2 chainHiPreB3 chainHiSliceB0 chainHiSliceB1 chainHiSliceB2 chainHiPostB0 chainHiPostB1 chainHiPostB2 chainHiPostB3 chainHiPostB4
+  simp only [ByteArray.append_assoc]
+
+/-- Literal 2880-byte `ByteArray` for `baChunk235..baChunk414`. -/
+def chainHiSliceLit : ByteArray := ⟨#[
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x06, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90,
+    0x56, 0x5b, 0x7f, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x81, 0x10, 0x61, 0x15, 0x07, 0x57, 0x7f, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61, 0x12, 0xd5, 0x57, 0x7f,
+    0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x04, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x04, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x7f, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x61, 0x17, 0x8a, 0x57, 0x7f, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20,
+    0x7f, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x90, 0x56, 0x5b, 0x5f, 0x60, 0x27, 0x52, 0x60,
+    0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f,
+    0x20, 0x7f, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x03, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52,
+    0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a,
+    0x5f, 0x20, 0x7f, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x06, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27,
+    0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60,
+    0x3a, 0x5f, 0x20, 0x7f, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x09,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60,
+    0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52,
+    0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f,
+    0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0d, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28,
+    0x52, 0x60, 0x3a, 0x5f, 0x20, 0x7f, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x27, 0x52, 0x60, 0x28, 0x52, 0x60, 0x3a, 0x5f, 0x20
+]⟩
+
+set_option maxRecDepth 20000 in
+/-- `chainHiSlice = chainHiSliceLit` (kernel `rfl`, same route as `chainLoSlice_eq_lit`). -/
+theorem chainHiSlice_eq_lit : chainHiSlice = chainHiSliceLit := by
+  rfl
+
+theorem deployedBytecode_chainHi_split :
+    deployedBytecode = chainHiPre ++ chainHiSliceLit ++ chainHiPost ∧ chainHiPre.size = 3760 := by
+  refine ⟨?_, chainHiPre_size⟩
+  rw [← chainHiSlice_eq_lit]
+  exact deployedBytecode_eq_chainHi_append
+
+end RuntimeSlices
+
 end Bridge.Artifact

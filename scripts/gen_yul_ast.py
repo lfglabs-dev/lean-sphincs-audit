@@ -93,8 +93,8 @@ def lean_ident_for_fn(name: str) -> str:
     return f"yulFn_{clean}"
 
 
-def main() -> None:
-    ast_path = ROOT / "artifacts" / "LeanSphincs.irOptimizedAst.json"
+def main(output: Path = ROOT) -> None:
+    ast_path = output / "artifacts" / "LeanSphincs.irOptimizedAst.json"
     ast = json.loads(ast_path.read_text())
     dep = [s for s in ast["subObjects"] if s["name"] == "LeanSphincs_20_deployed"][0]
     stmts = dep["code"]["block"]["statements"]
@@ -112,7 +112,6 @@ def main() -> None:
     out.append("  Includes pure Lean Yul pretty-printer (`printYulDeployedObject`) for normalized round-trip")
     out.append("  verification against `artifacts/LeanSphincs.irOptimized.yul` in `scripts/check_pins.py`.")
     out.append("-/")
-    out.append("import Mathlib.Data.Finmap")
     out.append("import EvmYul.Yul.Ast")
     out.append("")
     out.append("namespace Bridge.Artifact")
@@ -143,15 +142,15 @@ def main() -> None:
     out.append("  /-- Pure Lean Yul statement pretty-printer tracking declared identifiers to distinguish `let x := e` from `x := e`. -/")
     out.append("  partial def printYulStmt (declared : List Identifier) (indent : Nat) : Stmt → String × List Identifier")
     out.append("    | .Block stmts =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append("        let (bodyStr, _) := printYulStmtList declared (indent + 4) stmts")
     out.append('        (s!"{pad}\\{\\n{bodyStr}{pad}}\\n", declared)')
     out.append("    | .Let vars none =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        let vs := ", ".intercalate vars')
     out.append('        (s!"{pad}let {vs}\\n", declared ++ vars)')
     out.append("    | .Let vars (some e) =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        let vs := ", ".intercalate vars')
     out.append("        let es := printYulExpr e")
     out.append("        if vars.all (fun v => declared.contains v) then")
@@ -159,28 +158,28 @@ def main() -> None:
     out.append("        else")
     out.append('          (s!"{pad}let {vs} := {es}\\n", declared ++ vars)')
     out.append("    | .ExprStmtCall e =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        (s!"{pad}{printYulExpr e}\\n", declared)')
     out.append("    | .If cond body =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append("        let (bodyStr, _) := printYulStmtList declared (indent + 4) body")
     out.append('        (s!"{pad}if {printYulExpr cond}\\n{pad}\\{\\n{bodyStr}{pad}}\\n", declared)')
     out.append("    | .Leave =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        (s!"{pad}leave\\n", declared)')
     out.append("    | .Break =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        (s!"{pad}break\\n", declared)')
     out.append("    | .Continue =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append('        (s!"{pad}continue\\n", declared)')
     out.append("    | .For cond post body =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append("        let (postStr, _) := printYulStmtList declared (indent + 4) post")
     out.append("        let (bodyStr, _) := printYulStmtList declared (indent + 4) body")
     out.append('        (s!"{pad}for \\{ } {printYulExpr cond} \\{\\n{postStr}{pad}} \\{\\n{bodyStr}{pad}}\\n", declared)')
     out.append("    | .Switch cond _ defaultBody =>")
-    out.append('        let pad := String.mk (List.replicate indent \' \')')
+    out.append('        let pad := String.ofList (List.replicate indent \' \')')
     out.append("        let (defStr, _) := printYulStmtList declared (indent + 4) defaultBody")
     out.append('        (s!"{pad}switch {printYulExpr cond} default \\{\\n{defStr}{pad}}\\n", declared)')
     out.append("")
@@ -247,7 +246,7 @@ def main() -> None:
     out.append("end Bridge.Artifact")
     out.append("")
 
-    target_path = ROOT / "Bridge" / "Artifact" / "YulAst.lean"
+    target_path = output / "Bridge" / "Artifact" / "YulAst.lean"
     target_path.write_text("\n".join(out))
     print(f"Wrote {target_path} ({len(out)} lines)")
 
