@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from check_pins import ensure_solc, run_solc_json  # noqa: E402
+from check_pins import ensure_solc, run_solc_json, upstream_settings
 
 CHUNK = 16
 
@@ -130,9 +130,7 @@ def main(output: Path = ROOT) -> int:
             "language": "Solidity",
             "sources": {"LeanSphincs.sol": {"content": sol}},
             "settings": {
-                "viaIR": True,
-                "evmVersion": "cancun",
-                "optimizer": {"enabled": True, "runs": 1000000},
+                **upstream_settings(),
                 "outputSelection": {"*": {"*": ["evm.deployedBytecode.object", "irOptimized", "irOptimizedAst"]}},
             },
         },

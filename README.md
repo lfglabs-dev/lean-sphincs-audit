@@ -55,7 +55,12 @@ names the source `LeanSphincs.sol`. Building it as `src/LeanSphincs.sol` in
 Foundry gives the same 11,529 executable bytes but different trailing metadata.
 The theorem requires **all 11,582 bytes** to match, not just the executable part.
 
-On Linux x86-64, install Git, Make, Python 3.10+, a C toolchain and Elan.
+The compiler version and settings come from the reference revision's
+[Foundry profile](https://github.com/ethereum/lean-sphincs/blob/86b9b9b59cb34ffb167fa28fb883d322c7a8bb67/evm/foundry.toml):
+solc **0.8.33**, via IR, optimizer enabled with 1,000,000 runs, Cancun.
+Changing the upstream pin requires a new artifact comparison and proof review.
+
+On Linux x86-64, install Git, Make, Python 3.11+, a C toolchain and Elan.
 From a fresh clone with network access:
 
 ```sh

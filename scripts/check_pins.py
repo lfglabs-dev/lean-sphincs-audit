@@ -30,6 +30,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -66,7 +67,24 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def upstream_settings() -> dict:
+    config = ROOT / 'vendor/lean-sphincs/evm/foundry.toml'
+    profile = tomllib.loads(config.read_text())['profile']['default']
+    if profile['solc'] != SOLC_LONG_VERSION.split('+')[0]:
+        raise ValueError('Upstream solc pin differs from the reviewed compiler')
+    settings = {
+        'viaIR': profile['via_ir'],
+        'evmVersion': profile['evm_version'],
+        'optimizer': {'enabled': profile['optimizer'], 'runs': profile['optimizer_runs']},
+    }
+    if settings != {'viaIR': True, 'evmVersion': 'cancun',
+                    'optimizer': {'enabled': True, 'runs': 1000000}}:
+        raise ValueError(f'Upstream compiler settings require review: {settings}')
+    return settings
+
+
 def ensure_solc() -> Path:
+    upstream_settings()
     plat = host_platform()
     expected = SOLC_SHA256[plat]
     dest = ROOT / ".solc-cache" / "solc-0.8.33"
@@ -214,9 +232,7 @@ def check_solc_and_artifacts(solc: Path, check_lean_yul_eval: bool = True) -> No
             "language": "Solidity",
             "sources": {"LeanSphincs.sol": {"content": sol_bytes.decode("utf-8")}},
             "settings": {
-                "viaIR": True,
-                "evmVersion": "cancun",
-                "optimizer": {"enabled": True, "runs": 1000000},
+                **upstream_settings(),
                 "outputSelection": {"*": {"*": ["evm.deployedBytecode.object", "irOptimized"]}},
             },
         },
