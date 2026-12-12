@@ -67,8 +67,7 @@ private theorem SymOp.step_gas_shift (env : ExecutionEnv .EVM) (st : SymState) (
   cases op <;> simp only [SymOp.step] <;>
     split <;>
     (try rfl) <;>
-    (try (split <;> simp [Nat.add_assoc])) <;>
-    simp [Nat.add_assoc]
+    split <;> simp [Nat.add_assoc]
 
 private theorem execSymOps_gas_shift (env : ExecutionEnv .EVM) (ops : List SymOp) (st : SymState) (g0 : Nat) :
     execSymOps env { st with gas := g0 + st.gas } ops =
@@ -115,19 +114,12 @@ private theorem C'_POP {s : EVM.State} : C' s .POP = 2 := by
 private theorem C'_CALLDATACOPY {s : EVM.State} (dst src sz : UInt256) (rest : List UInt256)
     (hst : s.stack = dst :: src :: sz :: rest) :
     C' s .CALLDATACOPY = 3 + 3 * ((sz.toNat + 31) / 32) := by
-  simp [C', CcopyPure, hst, InstructionGasGroups.Wcopy, GasConstants.Gverylow, GasConstants.Gcopy,
-    List.getElem?_cons_succ, List.getElem?_cons_zero]
+  simp [C', CcopyPure, hst, InstructionGasGroups.Wcopy, GasConstants.Gverylow, GasConstants.Gcopy]
 
 private theorem C'_KECCAK256 {s : EVM.State} (off sz : UInt256) (rest : List UInt256)
     (hst : s.stack = off :: sz :: rest) :
     C' s .KECCAK256 = 30 + 6 * ((sz.toNat + 31) / 32) := by
-  simp [C', hst, InstructionGasGroups.Wcopy, InstructionGasGroups.Wextaccount,
-    InstructionGasGroups.Wzero, InstructionGasGroups.Wbase, InstructionGasGroups.Wverylow,
-    InstructionGasGroups.Wverylow.pushInstrsWithoutZero, InstructionGasGroups.Wverylow.dupInstrs,
-    InstructionGasGroups.Wverylow.swapInstrs, InstructionGasGroups.Wlow, InstructionGasGroups.Wmid,
-    InstructionGasGroups.Whigh, InstructionGasGroups.Wcall, Ckeccak256Pure,
-    GasConstants.Gkeccak256, GasConstants.Gkeccak256word,
-    List.getElem?_cons_succ, List.getElem?_cons_zero]
+  simp [C', hst, Ckeccak256Pure, GasConstants.Gkeccak256, GasConstants.Gkeccak256word]
 
 private theorem getLast!_eq_getElem_length_sub_one {α : Type} [Inhabited α] :
     ∀ (l : List α) (h : 0 < l.length), l.getLast! = l[l.length - 1]'(by omega)

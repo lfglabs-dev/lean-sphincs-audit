@@ -593,23 +593,23 @@ private theorem step_pure_next_pc
   have hnh' := H_eq_none_iff.mp hnh
   cases w with
   | StopArith op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case STOP => simp [Halting] at hnh'
     all_goals exact Or.inl (execBinOp_pc hstep).1
   | CompBit op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case ISZERO => exact Or.inl (execUnOp_pc hstep).1
     all_goals exact Or.inl (execBinOp_pc hstep).1
   | Keccak op =>
     cases op
     exact Or.inl (binaryMachineStateOp'_pc (f := MachineState.keccak256) (fun _ _ _ => rfl) hstep).1
   | Env op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case CALLVALUE | CALLDATASIZE => exact Or.inl (execEnvOp_pc hstep).1
     case CALLDATALOAD => exact Or.inl (unaryStateOp_pc hstep).1
     case CALLDATACOPY => exact Or.inl (calldatacopy_pc hstep).1
   | StackMemFlow op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case POP =>
       dsimp only [EvmYul.step] at hstep
       cases hs : pre.stack.pop <;> simp [stepPre, hs] at hstep
@@ -653,7 +653,7 @@ private theorem step_pure_next_pc
         rw [hn, Nat.add_comm]
   | Dup op => cases op <;> exact Or.inl (dup_pc hstep).1
   | Exchange op => cases op <;> exact Or.inl (swap_pc hstep).1
-  | System op => cases op <;> try (simp [isPureOp] at hpure) <;> simp [Halting] at hnh'
+  | System op => cases op <;> simp [isPureOp] at hpure <;> simp [Halting] at hnh'
   | Block op => cases op <;> simp [isPureOp] at hpure
   | Log op => cases op <;> simp [isPureOp] at hpure
 
@@ -932,23 +932,23 @@ private theorem step_pure_gas_eq {f gasCost : Nat} {w : Operation .EVM}
   rw [hnotSys] at hstep
   cases w with
   | StopArith op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case STOP => dsimp only [EvmYul.step] at hstep; cases hstep; rfl
     all_goals exact (execBinOp_pc hstep).2.1
   | CompBit op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case ISZERO => exact (execUnOp_pc hstep).2.1
     all_goals exact (execBinOp_pc hstep).2.1
   | Keccak op =>
     cases op
     exact (binaryMachineStateOp'_pc (f := MachineState.keccak256) (fun _ _ _ => rfl) hstep).2
   | Env op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case CALLVALUE | CALLDATASIZE => exact (execEnvOp_pc hstep).2.1
     case CALLDATALOAD => exact (unaryStateOp_pc hstep).2.1
     case CALLDATACOPY => exact (calldatacopy_pc hstep).2
   | StackMemFlow op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case POP | JUMP =>
       dsimp only [EvmYul.step] at hstep
       cases hs : pre.stack.pop <;> simp [stepPre, hs] at hstep
@@ -967,7 +967,7 @@ private theorem step_pure_gas_eq {f gasCost : Nat} {w : Operation .EVM}
   | Dup op => cases op <;> exact (dup_pc hstep).2.1
   | Exchange op => cases op <;> exact (swap_pc hstep).2.1
   | System op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case RETURN => exact (binaryMachineStateOp_pc (f := MachineState.evmReturn) (fun _ _ _ => rfl) hstep).2
     case REVERT => exact (binaryMachineStateOp_pc (f := MachineState.evmRevert) (fun _ _ _ => rfl) hstep).2
   | Block op => cases op <;> simp [isPureOp] at hpure
@@ -1052,15 +1052,15 @@ private theorem C_prime_eq_of_same {s1 s2 : EVM.State} {w : Operation .EVM}
   unfold SameExceptAwGas at hSame
   rw [hSame]
   cases w with
-  | StopArith op => cases op <;> try (simp [isPureOp] at hpure) <;> rfl
-  | CompBit op => cases op <;> try (simp [isPureOp] at hpure) <;> rfl
+  | StopArith op => cases op <;> simp [isPureOp] at hpure <;> rfl
+  | CompBit op => cases op <;> simp [isPureOp] at hpure <;> rfl
   | Keccak op => cases op; rfl
-  | Env op => cases op <;> try (simp [isPureOp] at hpure) <;> rfl
-  | StackMemFlow op => cases op <;> try (simp [isPureOp] at hpure) <;> rfl
+  | Env op => cases op <;> simp [isPureOp] at hpure <;> rfl
+  | StackMemFlow op => cases op <;> simp [isPureOp] at hpure <;> rfl
   | Push op => cases op <;> rfl
   | Dup op => cases op <;> rfl
   | Exchange op => cases op <;> rfl
-  | System op => cases op <;> try (simp [isPureOp] at hpure) <;> rfl
+  | System op => cases op <;> simp [isPureOp] at hpure <;> rfl
   | Block op => cases op <;> simp [isPureOp] at hpure
   | Log op => cases op <;> simp [isPureOp] at hpure
 
@@ -1207,7 +1207,7 @@ private theorem keccak_lower_aw {g : Nat} {preHi midHi preLo : EVM.State}
       · change (UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat s1.toNat)).toNat ≤ preHi.activeWords.toNat
         rw [hMLoToNat]; exact hMLoLe
       · change UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat s1.toNat) = _
-        simp [memoryExpansionCost.μᵢ', hs]
+        simp [memoryExpansionCost.μᵢ']
 
 private theorem calldatacopy_lower_aw {g : Nat} {preHi midHi preLo : EVM.State}
     (hPreEq : SameExceptAwGas preLo preHi)
@@ -1257,7 +1257,7 @@ private theorem calldatacopy_lower_aw {g : Nat} {preHi midHi preLo : EVM.State}
         · change (UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat s2.toNat)).toNat ≤ preHi.activeWords.toNat
           rw [hMLoToNat]; exact hMLoLe
         · change UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat s2.toNat) = _
-          simp [memoryExpansionCost.μᵢ', hs]
+          simp [memoryExpansionCost.μᵢ']
 
 private theorem mstore_lower_aw {g : Nat} {preHi midHi preLo : EVM.State}
     (hPreEq : SameExceptAwGas preLo preHi)
@@ -1305,7 +1305,7 @@ private theorem mstore_lower_aw {g : Nat} {preHi midHi preLo : EVM.State}
       · change (UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat 32)).toNat ≤ preHi.activeWords.toNat
         rw [hMLoToNat]; exact hMLoLe
       · change UInt256.ofNat (MachineState.M preLo.activeWords.toNat s0.toNat 32) = _
-        simp [memoryExpansionCost.μᵢ', hs]
+        simp [memoryExpansionCost.μᵢ']
 
 private theorem step_pure_lower_aw
     {f gasCost : Nat} {w : Operation .EVM} {arg : Option (UInt256 × Nat)}
@@ -1335,13 +1335,13 @@ private theorem step_pure_lower_aw
   have hnh' := H_eq_none_iff.mp hnh
   cases w with
   | StopArith op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case STOP => simp [Halting] at hnh'
     all_goals
       exact ⟨_, execBinOp_lower_aw hSame hStepHi, rfl,
         H_eq_none_of_not_halting hnh', Nat.le_refl _, hAwLe, rfl, rfl⟩
   | CompBit op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case ISZERO =>
       exact ⟨_, execUnOp_lower_aw hSame hStepHi, rfl,
         H_eq_none_of_not_halting hnh', Nat.le_refl _, hAwLe, rfl, rfl⟩
@@ -1353,7 +1353,7 @@ private theorem step_pure_lower_aw
     obtain ⟨midLo, hs, hsm, h1, h2, h3, h4⟩ := keccak_lower_aw hSame hAwLe hAwHiConst hStepHi
     exact ⟨midLo, hs, hsm, H_eq_none_of_not_halting hnh', h1, h2, h3, h4⟩
   | Env op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case CALLVALUE | CALLDATASIZE =>
       exact ⟨_, execEnvOp_lower_aw hSame hStepHi, rfl,
         H_eq_none_of_not_halting hnh', Nat.le_refl _, hAwLe, rfl, rfl⟩
@@ -1364,7 +1364,7 @@ private theorem step_pure_lower_aw
       obtain ⟨midLo, hs, hsm, h1, h2, h3, h4⟩ := calldatacopy_lower_aw hSame hAwLe hAwHiConst hStepHi
       exact ⟨midLo, hs, hsm, H_eq_none_of_not_halting hnh', h1, h2, h3, h4⟩
   | StackMemFlow op =>
-    cases op <;> try (simp [isPureOp] at hpure)
+    cases op <;> simp [isPureOp] at hpure
     case POP =>
       dsimp only [EvmYul.step] at hStepHi ⊢
       cases hs : preHi.stack.pop with
@@ -1438,7 +1438,7 @@ private theorem step_pure_lower_aw
       exact ⟨_, swap_lower_aw hSame hStepHi, rfl,
         H_eq_none_of_not_halting hnh', Nat.le_refl _, hAwLe, rfl, rfl⟩
   | System op =>
-    cases op <;> try (simp [isPureOp] at hpure) <;> simp [Halting] at hnh'
+    cases op <;> simp [isPureOp] at hpure <;> simp [Halting] at hnh'
   | Block op => cases op <;> simp [isPureOp] at hpure
   | Log op => cases op <;> simp [isPureOp] at hpure
 
@@ -1469,12 +1469,12 @@ private theorem xStepAt_pure_aw_mono {f gasCost : Nat} {pre mid : EVM.State}
     cases hw : (decodeAt pre).1 with
     | StopArith op =>
       rw [hw] at hdec hnh' hs
-      cases op <;> try (simp [isPureOp] at hdec)
+      cases op <;> simp [isPureOp] at hdec
       case STOP => simp [Halting] at hnh'
       all_goals rw [(execBinOp_pc hs).2.2, hawZ]
     | CompBit op =>
       rw [hw] at hdec hs
-      cases op <;> try (simp [isPureOp] at hdec)
+      cases op <;> simp [isPureOp] at hdec
       case ISZERO => rw [(execUnOp_pc hs).2.2, hawZ]
       all_goals rw [(execBinOp_pc hs).2.2, hawZ]
     | Keccak op =>
@@ -1496,7 +1496,7 @@ private theorem xStepAt_pure_aw_mono {f gasCost : Nat} {pre mid : EVM.State}
           rw [htn, hawZ]; exact machineState_M_le_self _ _ _
     | Env op =>
       rw [hw] at hdec hs
-      cases op <;> try (simp [isPureOp] at hdec)
+      cases op <;> simp [isPureOp] at hdec
       case CALLVALUE | CALLDATASIZE => rw [(execEnvOp_pc hs).2.2, hawZ]
       case CALLDATALOAD => rw [(unaryStateOp_pc hs).2.2, hawZ]
       case CALLDATACOPY =>
@@ -1520,7 +1520,7 @@ private theorem xStepAt_pure_aw_mono {f gasCost : Nat} {pre mid : EVM.State}
               rw [htn, hawZ]; exact machineState_M_le_self _ _ _
     | StackMemFlow op =>
       rw [hw] at hdec hs
-      cases op <;> try (simp [isPureOp] at hdec)
+      cases op <;> simp [isPureOp] at hdec
       case POP | JUMP =>
         dsimp only [EvmYul.step] at hs
         cases hpop : zmid.stack.pop <;> simp [stepPre, hpop] at hs
@@ -1566,7 +1566,7 @@ private theorem xStepAt_pure_aw_mono {f gasCost : Nat} {pre mid : EVM.State}
     | Exchange op => rw [hw] at hs; cases op <;> rw [(swap_pc hs).2.2, hawZ]
     | System op =>
       rw [hw] at hdec hnh'
-      cases op <;> try (simp [isPureOp] at hdec) <;> simp [Halting] at hnh'
+      cases op <;> simp [isPureOp] at hdec <;> simp [Halting] at hnh'
     | Block op => rw [hw] at hdec; cases op <;> simp [isPureOp] at hdec
     | Log op => rw [hw] at hdec; cases op <;> simp [isPureOp] at hdec
 

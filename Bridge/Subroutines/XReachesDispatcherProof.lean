@@ -149,12 +149,6 @@ private theorem uint256_sub_toNat (x : UInt256) (k : Nat) (hk : k ≤ x.toNat) :
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
     exact hk
 
-private theorem memExpGas_0_3 : memExpGas 0 (MachineState.M 0 (⟨0x40⟩ : UInt256).toNat 32) = 9 := by
-  decide
-
-private theorem machineState_M_0_40 : MachineState.M 0 (⟨0x40⟩ : UInt256).toNat 32 = 3 := by
-  decide
-
 /-- Helper: executing the `0x00a6` revert sink (`JUMPDEST; PUSH0; DUP1; REVERT`)
     halts with `.ok (.revert _ .empty)` charging exactly `6` gas. -/
 theorem X_revert_sink_0x00a6
@@ -176,7 +170,7 @@ theorem X_revert_sink_0x00a6
       [.jumpdest, .push0, .dup 1] = some
       { stack := ⟨0⟩ :: ⟨0⟩ :: s.stack, mem := s.memory, aw := s.activeWords.toNat, pc := 0x00a9, gas := 6 } := by
     rw [hpc]
-    simp only [execSymOps, SymOp.step, SymOp.pcDelta, List.length_cons,
+    simp only [execSymOps, SymOp.step, List.length_cons,
       hlen1, hlen2, hlen3, ite_true, Nat.zero_add, Nat.reduceAdd, Nat.reduceLeDiff,
       Nat.sub_self, List.getElem?_cons_zero, true_and]
     rfl
@@ -235,7 +229,7 @@ theorem X_short_calldata_reverts
     rw [hstack, haw, hpc]
     simp only [bb0000, execSymOps, SymOp.step, SymOp.pcDelta, List.length_nil, List.length_cons,
       Nat.zero_add, Nat.reduceAdd, Nat.reduceLT, Nat.reduceLeDiff, ite_true,
-      memExpGas_0_3, machineState_M_0_40, hlt1, h10]
+      hlt1, h10]
     rfl
   have hreach1 := XReaches_of_execSymOps (validJumps := validJumps) (fuel := fuel + 5)
     (by simpa [hcode, hpc] using check_bb0000) hrun (by dsimp; omega) (by dsimp; omega) (by dsimp; omega)
@@ -266,8 +260,8 @@ theorem X_short_calldata_reverts
     XReaches.trans hreach1' (XReaches.of_stepAt hji')
   have hrev := X_push0_dup1_revert (validJumps := validJumps) (fuel := fuel + 1) (pre := s2)
     (decodeAt_of_code_pc (s := s2) hcode hpc2 dec_0x000e)
-    (decodeAt_of_code_pc (s := _) hcode (by simp [EVM.State.replaceStackAndIncrPC, EVM.State.incrPC, hpc2]; decide) dec_0x000f)
-    (decodeAt_of_code_pc (s := _) hcode (by simp [EVM.State.replaceStackAndIncrPC, EVM.State.incrPC, hpc2]; decide) dec_0x0010)
+    (decodeAt_of_code_pc (s := _) hcode (by simp [hpc2]; decide) dec_0x000f)
+    (decodeAt_of_code_pc (s := _) hcode (by simp [hpc2]; decide) dec_0x0010)
     (by omega) (by simp [s2, EVM.State.replaceStackAndIncrPC, EVM.State.incrPC])
   rw [hfull.X_eq]
   obtain ⟨g, hgX, hgVal⟩ := hrev
@@ -307,7 +301,7 @@ theorem X_bad_selector_reverts
     rw [hstack, haw, hpc]
     simp only [bb0000, execSymOps, SymOp.step, SymOp.pcDelta, List.length_nil, List.length_cons,
       Nat.zero_add, Nat.reduceAdd, Nat.reduceLT, Nat.reduceLeDiff, ite_true,
-      memExpGas_0_3, machineState_M_0_40, hlt0, h00]
+      hlt0, h00]
     rfl
   have hreach0 := XReaches_of_execSymOps (validJumps := validJumps) (fuel := fuel + 15)
     (by simpa [hcode, hpc] using check_bb0000) hrun0 (by dsimp; omega) (by dsimp; omega) (by dsimp; omega)

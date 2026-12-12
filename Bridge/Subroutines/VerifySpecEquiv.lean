@@ -309,8 +309,8 @@ theorem adrs_word_eq
     have hloL : layer < 2 ^ (8 * 1) := hL
     rw [byte_of_packed _ _ 8 k hlo64]
     by_cases h18 : i < 18
-    · rw [List.getElem_append_left (by simp [topBytes]; omega)]
-      simp only [topBytes, List.getElem_map, List.getElem_range]
+    · rw [List.getElem_append_left (by simp; omega)]
+      simp only [List.getElem_map, List.getElem_range]
       rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
           ite_eq_right (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
           ite_eq_right (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
@@ -328,8 +328,8 @@ theorem adrs_word_eq
         rw [decide_eq_true (by omega : b + 8 * (17 - i) < 80), Bool.true_and, Nat.testBit_div_two_pow]
         congr 1; omega
       · simp [hb]
-    · rw [List.getElem_append_right (by simp [topBytes]; omega)]
-      simp only [topBytes, List.length_map, List.length_range, leanSphincs.Spec.adrs, List.append_assoc]
+    · rw [List.getElem_append_right (by simp; omega)]
+      simp only [List.length_map, List.length_range, leanSphincs.Spec.adrs, List.append_assoc]
       by_cases h19 : i < 19
       · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
         rw [be_getElem 1 layer (i - 18) (by omega)]
@@ -739,7 +739,7 @@ private theorem sibList_eq_chunks (src : Nat → PhysByte) (p off n : Nat) (sibs
       rw [ih']
       apply List.map_congr_left
       intro i _
-      simp [Function.comp_def, List.drop_drop, Nat.succ_mul, Nat.add_comm]
+      simp [List.drop_drop, Nat.succ_mul, Nat.add_comm]
 
 theorem model_path5_eq_evalClimb
     (P layer tree e h0 p : Nat) (src : Nat → PhysByte) (sibs : Bytes)

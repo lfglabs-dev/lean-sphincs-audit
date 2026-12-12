@@ -73,7 +73,7 @@ private theorem beFold_lt (f : Nat → Nat) (n : Nat) (hf : ∀ i, i < n → f i
     have hfn : f n < 256 := hf n (Nat.lt_succ_self n)
     omega
 
-private theorem read4_eq_shr (bs : ByteArray) (h : 4 ≤ bs.size) :
+private theorem read4_eq_shr (bs : ByteArray) :
     readBeNat bs 0 4 =
       (UInt256.shiftRight (uInt256OfByteArray (bs.readBytes 0 32)) (⟨0xe0⟩ : UInt256)).toNat := by
   have h32 : 0 + 32 < 2 ^ 64 := by decide
@@ -204,15 +204,13 @@ private theorem dispatcherMemory_scratch :
   rw [h64, ByteArray.size_empty, Nat.sub_zero]
   simp only [ByteArray.data_extract]
   have hempty : ByteArray.empty.data.extract 0 64 = (#[] : Array UInt8) := by
-    simp [ByteArray.size_empty]
+    simp
   rw [hempty, Array.empty_append]
   rw [show (0 + 64 : Nat) = 64 from rfl]
   have hpre :
       (Array.replicate 64 (0 : UInt8) ++ ((⟨0x80⟩ : UInt256).toByteArray).data).extract 0 64 =
         (Array.replicate 64 (0 : UInt8)).extract 0 64 := by
-    simpa using
-      (Array.extract_append_left (A := Array.replicate 64 (0 : UInt8))
-        (B := ((⟨0x80⟩ : UInt256).toByteArray).data))
+    simp
   rw [hpre, Array.extract_replicate]
   change Array.replicate 64 (0 : UInt8) = (ffi.ByteArray.zeroes (USize.ofNat 0x40)).data
   unfold ffi.ByteArray.zeroes
@@ -267,7 +265,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
       have hselW :
           UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
             ⟨0xf2fd7e98⟩ := by
-        have h4 := read4_eq_shr s0.executionEnv.calldata hsz4
+        have h4 := read4_eq_shr s0.executionEnv.calldata
         have hselN : readBeNat s0.executionEnv.calldata 0 4 = 0xf2fd7e98 := by
           simpa [verifySelector] using hsel
         exact uint_eq_of_toNat _ _ (((h4.symm.trans hselN).trans (by decide)))
@@ -385,7 +383,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                     have hselW :
                         UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                           ⟨0xf2fd7e98⟩ := by
-                      have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+                      have h4e := read4_eq_shr s0.executionEnv.calldata
                       exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                     obtain ⟨g, hgX, hgV⟩ :=
                       X_bad_sigLen_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
@@ -415,7 +413,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                   have hselW :
                       UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                         ⟨0xf2fd7e98⟩ := by
-                    have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+                    have h4e := read4_eq_shr s0.executionEnv.calldata
                     exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                   obtain ⟨g, hgX, hgV⟩ :=
                     X_bad_sigLen_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
@@ -432,7 +430,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                 have hselW :
                     UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                       ⟨0xf2fd7e98⟩ := by
-                  have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+                  have h4e := read4_eq_shr s0.executionEnv.calldata
                   exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
                 obtain ⟨g, hgX, hgV⟩ :=
                   X_bad_relOff_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
@@ -446,7 +444,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
               have hselW :
                   UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                     ⟨0xf2fd7e98⟩ := by
-                have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+                have h4e := read4_eq_shr s0.executionEnv.calldata
                 exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
               obtain ⟨g, hgX, hgV⟩ :=
                 X_bad_relOff_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
@@ -456,7 +454,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
           · have hselW :
                 UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                   ⟨0xf2fd7e98⟩ := by
-              have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+              have h4e := read4_eq_shr s0.executionEnv.calldata
               exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
             have hshort : s0.executionEnv.calldata.size < 164 := by omega
             obtain ⟨g, hgX, hgV⟩ :=
@@ -467,7 +465,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
               UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
                 ⟨0xf2fd7e98⟩ := by
             intro heq
-            have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+            have h4e := read4_eq_shr s0.executionEnv.calldata
             have hto : readBeNat s0.executionEnv.calldata 0 4 = 0xf2fd7e98 := by
               rw [h4e]; exact (congrArg UInt256.toNat heq).trans (by decide)
             exact hsel (by simpa [verifySelector] using hto)
@@ -476,7 +474,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
               hcode hpc hstack haw hsz4 (by unfold cancunGasCeiling at hgas; omega) hbad hjd11 (by unfold cancunGasCeiling at hgas; omega)
           exact ⟨24, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
   · have hvalNe : s0.executionEnv.weiValue ≠ ⟨0⟩ := by
-      intro h; apply hval0; simpa [h]
+      intro h; apply hval0; simp [h]
     simp only [show (s0.executionEnv.weiValue == ⟨0⟩) = false from by simpa using hval0]
     by_cases h4 : s0.executionEnv.calldata.size < 4
     · obtain ⟨g, hgX, hgV⟩ :=
@@ -488,7 +486,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
       · have hselW :
             UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
               ⟨0xf2fd7e98⟩ := by
-          have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+          have h4e := read4_eq_shr s0.executionEnv.calldata
           exact uint_eq_of_toNat _ _ ((h4e.symm.trans (by simpa [verifySelector] using hsel)).trans (by decide))
         obtain ⟨g, hgX, hgV⟩ :=
           X_nonzero_weiValue_reverts (validJumps := deployedValidJumps) (fuel := 0)
@@ -499,7 +497,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
             UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
               ⟨0xf2fd7e98⟩ := by
           intro heq
-          have h4e := read4_eq_shr s0.executionEnv.calldata hsz4
+          have h4e := read4_eq_shr s0.executionEnv.calldata
           have hto : readBeNat s0.executionEnv.calldata 0 4 = 0xf2fd7e98 := by
             rw [h4e]; exact (congrArg UInt256.toNat heq).trans (by decide)
           exact hsel (by simpa [verifySelector] using hto)
