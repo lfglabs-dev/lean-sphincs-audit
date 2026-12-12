@@ -4,11 +4,8 @@ import Compiler.Proofs.YulGeneration.BytecodeTranslationValidation
 /-!
 # Deployed Bytecode `JUMPDEST` & `XReaches` Infrastructure (`Bridge.Subroutines.BytecodeJumpdestCert`)
 
-Grounds the exact deployed `LeanSphincs.sol` bytecode (`Bridge.Artifact.deployedBytecode`,
-11,582 bytes, compiled by pinned `solc 0.8.33+commit.64118f21`, `viaIR=true`,
-`optimizer.runs=1000000`, `evmVersion="cancun"`) in Verity's upgraded
-`Compiler.Proofs.YulGeneration.BytecodeTranslationValidation` (`XReachesBlockCert` /
-`XReachesTranslationCertificate` over `EvmYul.EVM.Proof.XReaches`).
+Checks the runtime length and selected jump destinations with Verity's scanner.
+Execution proofs use the EVM jump table directly, not a translation certificate.
 -/
 
 namespace Bridge.Subroutines

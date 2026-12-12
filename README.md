@@ -23,7 +23,8 @@ frame and calldata shorter than 2⁶³ bytes.
 
 In each case execution terminates. A successful return, including `false`,
 preserves the account map and log series. See the [specification card](SPEC_CARD.md)
-for the exact case split.
+for the exact case split and the [proof and trust guide](PROOF.md) for what
+must be trusted to apply the result.
 
 ## How the proof works
 
