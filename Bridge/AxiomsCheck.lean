@@ -28,8 +28,8 @@ import Bridge.Theorem
 # Kernel & Axiom Audit (`Bridge.AxiomsCheck`)
 
 Enforces:
-1. `Lean.debug.skipKernelTC = false` (real kernel typechecking enabled).
-2. Every exported theorem's transitive axiom dependencies lie strictly inside
+1. `Lean.debug.skipKernelTC = false` in this audit module.
+2. The listed declarations' transitive axiom dependencies are a subset of
    `{propext, Classical.choice, Quot.sound}` (`0 sorryAx`, `0 Lean.ofReduceBool`,
    `0 Lean.trustCompiler`, `0` custom axioms).
 -/
@@ -50,6 +50,8 @@ def assertCleanAxioms (declName : Name) : CoreM Unit := do
       throwError s!"[AxiomsCheck] Forbidden axiom `{ax}` used by `{declName}`!"
 
 #eval show CoreM Unit from do
+  if Lean.debug.skipKernelTC.get (← getOptions) then
+    throwError "[AxiomsCheck] Kernel type checking is disabled"
   assertCleanAxioms ``Bridge.Keccak.keccakF1600_eq
   assertCleanAxioms ``Bridge.Keccak.keccak256List_eq
   assertCleanAxioms ``Bridge.Keccak.pureKeccak256_eq_leanSphincs

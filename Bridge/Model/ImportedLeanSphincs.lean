@@ -9,7 +9,7 @@ Imports unmodified `vendor/lean-sphincs/evm/src/LeanSphincs.sol` directly via Ve
 `evmVersion := "cancun"`):
 - Zero `trustedImporterShortcuts` (`shortcuts = []`).
 - Full kernel-verified `Denote` coverage (`imported.covered` & `denoteCovered = true`).
-- Outlined internal Yul helpers (`isInternal := true`) for `fors`, `chain`, `wots`, `path6`, `path22`.
+- Outlined internal Yul helpers (`isInternal := true`) for `fors`, `chain`, `wots`, `path5`, `path18`.
 -/
 
 namespace Bridge.Model
