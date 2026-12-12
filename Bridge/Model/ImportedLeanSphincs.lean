@@ -31,8 +31,12 @@ solidity_import leanSphincsImported from "vendor/lean-sphincs/evm/src"
 /-- The imported Verity `CompilationModel` for unmodified `LeanSphincs.sol`. -/
 def model : CompilationModel := leanSphincsImported.model
 
+set_option maxRecDepth 8192 in
 /-- Kernel-verified `executableStmtListCovered` proof for every function in `model`. -/
 theorem model_covered : model.functions.all (fun f => executableStmtListCovered f.body) = true :=
+  by decide
+
+theorem import_covered : modelImportCovered model = true :=
   leanSphincsImported.covered
 
 -- Verify zero trusted shortcuts, 100% Denote coverage, and outlined Yul helpers.

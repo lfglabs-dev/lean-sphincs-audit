@@ -69,6 +69,7 @@ def assertCleanAxioms (declName : Name) : CoreM Unit := do
   assertCleanAxioms ``Bridge.Frames.ScratchWindow.mstore_wideBuf_preserves_scratch
   assertCleanAxioms ``Bridge.Frames.ScratchWindow.mstore_preserves_P
   assertCleanAxioms ``Bridge.Model.model_covered
+  assertCleanAxioms ``Bridge.Model.import_covered
   assertCleanAxioms ``Bridge.SpecBridge.bridgeOracle_keccakMemorySlice_eq_spec
   assertCleanAxioms ``Bridge.SpecBridge.slice_writeWord_disjoint
   assertCleanAxioms ``Bridge.SpecBridge.slice_copyFrom_disjoint
