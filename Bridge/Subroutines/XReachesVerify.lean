@@ -82,7 +82,7 @@ private theorem fun_verify_good_sigLen
   have hWots0 := xreaches_wots_at_aw sCallW0 ⟨0x2ba1⟩
     [tree0Base, p0, pTail, w0, d0, w1, w3] forsPkU (p0 + ⟨0xc72⟩) base0 p8 cdSrc cdWord
     ⟨by rw [hEnvCW0]; exact hcode, hPcCW0, jd_2ba1, by rw [hAwCW0]; decide⟩ hStkCW0 (by simp)
-    (by rw [hAwCW0]; decide) (by rw [hAwCW0]; decide)
+    (by rw [hAwCW0]; decide)
     (by rw [hGasCW0, hAwCW0, C_mem_14_25, hWotsMaxVal]; omega)
     hp8CW0 hp8WideCW0
     (fun k hk => by rw [hEnvCW0]; exact hcdSrcEq _)
@@ -348,7 +348,7 @@ private theorem fun_verify_good_sigLen
     have hWots1 := xreaches_wots_at_aw sCallW1 ⟨0x2c1e⟩
       [tree1Base, p0, pTail, w0, d0, w1, w3] r0U (p0 + ⟨0xf58⟩) base1 p8 cdSrc cdWord
       ⟨(congrArg ExecutionEnv.code hWorldP0.1).trans hcode, rfl, jd_2c1e, by rw [hAwCW1]; omega⟩ rfl (by simp)
-      (by rw [hAwCW1]; exact hAw14_W0) (by rw [hAwCW1]; exact hAwLeW0)
+      (by rw [hAwCW1]; exact hAwLeW0)
       (by rw [hAwCW1, hWotsMaxVal]; have := C_mem_14_25; omega)
       hp8_P0 hp8Wide_P0
       (fun k hk => by rw [show sCallW1.executionEnv = env from hWorldP0.1]; exact hcdSrcEq _)
@@ -625,7 +625,7 @@ private theorem fun_verify_good_sigLen
       have hWots2 := xreaches_wots_at_aw sCallW2 ⟨0x2c91⟩
         [p0, pTail, w0, d0, w1, w3] r1U (p0 + ⟨0x123e⟩) base2 p8 cdSrc cdWord
         ⟨(congrArg ExecutionEnv.code hWorldP1.1).trans hcode, rfl, jd_2c91, by rw [hAwCW2]; omega⟩ rfl (by simp)
-        (by rw [hAwCW2]; exact hAw14_W1) (by rw [hAwCW2]; exact hAwLeW1)
+        (by rw [hAwCW2]; exact hAwLeW1)
         (by rw [hAwCW2, hWotsMaxVal]; have := C_mem_14_25; omega)
         hp8_P1 hp8Wide_P1
         (fun k hk => by rw [show sCallW2.executionEnv = env from hWorldP1.1]; exact hcdSrcEq _)

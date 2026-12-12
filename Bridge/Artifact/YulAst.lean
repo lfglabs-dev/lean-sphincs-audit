@@ -3,7 +3,6 @@
   Includes pure Lean Yul pretty-printer (`printYulDeployedObject`) for normalized round-trip
   verification against `artifacts/LeanSphincs.irOptimized.yul` in `scripts/check_pins.py`.
 -/
-import Mathlib.Data.Finmap
 import EvmYul.Yul.Ast
 
 namespace Bridge.Artifact

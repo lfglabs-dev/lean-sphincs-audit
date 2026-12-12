@@ -112,7 +112,6 @@ def main(output: Path = ROOT) -> None:
     out.append("  Includes pure Lean Yul pretty-printer (`printYulDeployedObject`) for normalized round-trip")
     out.append("  verification against `artifacts/LeanSphincs.irOptimized.yul` in `scripts/check_pins.py`.")
     out.append("-/")
-    out.append("import Mathlib.Data.Finmap")
     out.append("import EvmYul.Yul.Ast")
     out.append("")
     out.append("namespace Bridge.Artifact")

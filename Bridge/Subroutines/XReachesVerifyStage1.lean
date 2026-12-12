@@ -158,7 +158,7 @@ private def scanSliceList (pc skip target : Nat) : List UInt8 → Bool
 private theorem nextPcAfterOp_eq_pushSkip (op : UInt8) (pc : Nat) :
     EvmYul.EVM.nextPcAfterOp op pc = pc + 1 + pushSkip op := by
   unfold EvmYul.EVM.nextPcAfterOp pushSkip
-  by_cases h1 : 0x60 ≤ op <;> by_cases h2 : op ≤ 0x7f <;> simp [h1, h2] <;> omega
+  by_cases h1 : 0x60 ≤ op <;> by_cases h2 : op ≤ 0x7f <;> simp [h1, h2] ; omega
 
 private theorem scanSliceList_sound
     (c : ByteArray) (pc skip target : Nat) (xs : List UInt8)
@@ -389,14 +389,14 @@ theorem finish_early_sink
   refine ⟨f0 - 1, sEnd, hXeq, hacc, hlog, hgasLe, by omega, fun h => by cases h⟩
 
 /-- Transport `XReachesWotsWide.X_wots_contract_wide` from `aw = 25` down to any
-    `sLo.activeWords.toNat ∈ [14, 25]` using `XReachesPureMeta.XReaches_pure_lower_aw`. -/
+    `sLo.activeWords.toNat ≤ 25` using `XReachesPureMeta.XReaches_pure_lower_aw`. -/
 theorem xreaches_wots_at_aw
     (sLo : EVM.State) (retPc : UInt256) (rest : List UInt256)
     (M p base : UInt256) (p8 : SpecBytes) (cdSrc : Nat → PhysByte) (cdWord : Nat → Nat)
     (hEntry : SubroutineEntry 0x19f2 sLo retPc)
     (hStack : sLo.stack = M :: p :: base :: retPc :: rest)
     (hStackLen : rest.length + 22 ≤ 1024)
-    (hAwGe : 14 ≤ sLo.activeWords.toNat) (hAwLe : sLo.activeWords.toNat ≤ 25)
+    (hAwLe : sLo.activeWords.toNat ≤ 25)
     (hGas : XReachesWotsWide.wotsGasMax + (Cₘ (⟨25⟩ : UInt256) - Cₘ sLo.activeWords) ≤ sLo.gasAvailable.toNat)
     (hp8 : (sLo.memory.readWithPadding 0 8).data.toList = p8)
     (hp8Wide : (sLo.memory.readWithPadding 0x60 8).data.toList = p8)
@@ -471,10 +471,6 @@ private theorem swap3 (a b c d : UInt256) (rest : List UInt256) :
     swapStack 3 (a :: b :: c :: d :: rest) = some (d :: b :: c :: a :: rest) := by
   simp [swapStack, List.set]
 
-private theorem swapStack_7 (a b c d e f g h : UInt256) (rest : List UInt256) :
-    swapStack 7 (a :: b :: c :: d :: e :: f :: g :: h :: rest) = some (h :: b :: c :: d :: e :: f :: g :: a :: rest) := by
-  simp [swapStack, List.set]
-
 private theorem chunk0_run (env : ExecutionEnv .EVM) (w0 w1 w2 w3 w4 sig : UInt256) :
     execSymOps env
       { stack := [w0, w1, w2, w3, w4, sig], mem := dispatcherMemory, aw := 3,
@@ -547,7 +543,7 @@ private theorem chunk2_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk2, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x68⟩ : UInt256).toNat = 0x68 by decide,
     show MachineState.M 5 0x68 32 = 5 by decide,
     memExpGas_self]
@@ -566,11 +562,10 @@ private theorem chunk3_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk3, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x88⟩ : UInt256).toNat = 0x88 by decide,
     show MachineState.M 5 0x88 32 = 6 by decide,
-    show memExpGas 5 6 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 5 6 = 3 by decide]
 
 private theorem chunk4_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -586,11 +581,10 @@ private theorem chunk4_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk4, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x9a⟩ : UInt256).toNat = 0x9a by decide,
     show MachineState.M 6 0x9a 32 = 6 by decide,
-    show memExpGas 6 6 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 6 6 = 0 by decide]
 
 private theorem chunk5_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -606,11 +600,10 @@ private theorem chunk5_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk5, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0xac⟩ : UInt256).toNat = 0xac by decide,
     show MachineState.M 6 0xac 32 = 7 by decide,
-    show memExpGas 6 7 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 6 7 = 3 by decide]
 
 private theorem chunk6_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -626,11 +619,10 @@ private theorem chunk6_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk6, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0xbe⟩ : UInt256).toNat = 0xbe by decide,
     show MachineState.M 7 0xbe 32 = 7 by decide,
-    show memExpGas 7 7 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 7 7 = 0 by decide]
 
 private theorem chunk7_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -646,11 +638,10 @@ private theorem chunk7_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk7, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0xd0⟩ : UInt256).toNat = 0xd0 by decide,
     show MachineState.M 7 0xd0 32 = 8 by decide,
-    show memExpGas 7 8 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 7 8 = 3 by decide]
 
 private theorem chunk8_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -666,11 +657,10 @@ private theorem chunk8_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk8, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0xe2⟩ : UInt256).toNat = 0xe2 by decide,
     show MachineState.M 8 0xe2 32 = 9 by decide,
-    show memExpGas 8 9 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 8 9 = 3 by decide]
 
 private theorem chunk9_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -686,11 +676,10 @@ private theorem chunk9_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk9, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0xf4⟩ : UInt256).toNat = 0xf4 by decide,
     show MachineState.M 9 0xf4 32 = 9 by decide,
-    show memExpGas 9 9 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 9 9 = 0 by decide]
 
 private theorem chunk10_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -706,11 +695,10 @@ private theorem chunk10_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk10, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x106⟩ : UInt256).toNat = 0x106 by decide,
     show MachineState.M 9 0x106 32 = 10 by decide,
-    show memExpGas 9 10 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 9 10 = 3 by decide]
 
 private theorem chunk11_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -726,11 +714,10 @@ private theorem chunk11_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk11, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x118⟩ : UInt256).toNat = 0x118 by decide,
     show MachineState.M 10 0x118 32 = 10 by decide,
-    show memExpGas 10 10 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 10 10 = 0 by decide]
 
 private theorem chunk12_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -746,11 +733,10 @@ private theorem chunk12_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk12, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x12a⟩ : UInt256).toNat = 0x12a by decide,
     show MachineState.M 10 0x12a 32 = 11 by decide,
-    show memExpGas 10 11 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 10 11 = 3 by decide]
 
 private theorem chunk13_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -766,11 +752,10 @@ private theorem chunk13_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk13, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x13c⟩ : UInt256).toNat = 0x13c by decide,
     show MachineState.M 11 0x13c 32 = 11 by decide,
-    show memExpGas 11 11 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 11 11 = 0 by decide]
 
 private theorem chunk14_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -786,11 +771,10 @@ private theorem chunk14_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk14, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x14e⟩ : UInt256).toNat = 0x14e by decide,
     show MachineState.M 11 0x14e 32 = 12 by decide,
-    show memExpGas 11 12 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 11 12 = 3 by decide]
 
 private theorem chunk15_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -806,11 +790,10 @@ private theorem chunk15_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk15, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x160⟩ : UInt256).toNat = 0x160 by decide,
     show MachineState.M 12 0x160 32 = 12 by decide,
-    show memExpGas 12 12 = 0 by decide,
-    memExpGas_self]
+    show memExpGas 12 12 = 0 by decide]
 
 private theorem chunk16_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (hPrev baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -826,11 +809,10 @@ private theorem chunk16_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk16, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x172⟩ : UInt256).toNat = 0x172 by decide,
     show MachineState.M 12 0x172 32 = 13 by decide,
-    show memExpGas 12 13 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 12 13 = 3 by decide]
 
 private theorem chunk17_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (h14 baseFors base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -846,11 +828,10 @@ private theorem chunk17_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk17, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil, swapStack_1,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x184⟩ : UInt256).toNat = 0x184 by decide,
     show MachineState.M 13 0x184 32 = 14 by decide,
-    show memExpGas 13 14 = 3 by decide,
-    memExpGas_self]
+    show memExpGas 13 14 = 3 by decide]
 
 private theorem chunk18_run (env : ExecutionEnv .EVM) (mem : ByteArray)
     (h15 base0 tree0Base p0 pTail w0 d0 w1 w3 : UInt256) :
@@ -866,7 +847,7 @@ private theorem chunk18_run (env : ExecutionEnv .EVM) (mem : ByteArray)
   simp +decide only [fvChunk18, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil, swapStack_1,
     List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, Nat.reduceSub, true_and,
     show (⟨0x196⟩ : UInt256).toNat = 0x196 by decide,
     show (⟨0x60⟩ : UInt256).toNat = 0x60 by decide,
     show (⟨0x148⟩ : UInt256).toNat = 0x148 by decide,
@@ -882,7 +863,7 @@ theorem chunk19_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
       some { stack := [⟨0x2d00⟩, UInt256.isZero ok0, wots0, tree0Base, p0, pTail, w0, d0, w1, w3],
              mem := mem, aw := aw, pc := 11174, gas := 7 } := by
   simp only [fvChunk19, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk20_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -897,8 +878,7 @@ theorem chunk20_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
              mem := mem, aw := aw, pc := 11212, gas := 48 } := by
   dsimp only
   simp only [fvChunk20, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swap3,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk21_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -914,8 +894,7 @@ theorem chunk21_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
              mem := mem, aw := aw, pc := 11293, gas := 73 } := by
   dsimp only
   simp only [fvChunk21, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swapStack_2,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk22_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -926,7 +905,7 @@ theorem chunk22_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
       some { stack := [⟨0x2d00⟩, UInt256.isZero ok1, tree1Base, wots1, p0, pTail, w0, d0, w1, w3],
              mem := mem, aw := aw, pc := 11302, gas := 16 } := by
   simp only [fvChunk22, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swapStack_2, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk23_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -941,8 +920,7 @@ theorem chunk23_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
              mem := mem, aw := aw, pc := 11353, gas := 54 } := by
   dsimp only
   simp only [fvChunk23, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swapStack_2, swap3,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk24_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -957,8 +935,7 @@ theorem chunk24_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
              mem := mem, aw := aw, pc := 11408, gas := 46 } := by
   dsimp only
   simp only [fvChunk24, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk25_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -969,7 +946,7 @@ theorem chunk25_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
       some { stack := [⟨0x2d00⟩, UInt256.isZero ok2, d0, p0, pTail, w0, wots2, w1, w3],
              mem := mem, aw := aw, pc := 11417, gas := 16 } := by
   simp only [fvChunk25, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swapStack_5, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk26_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -984,8 +961,7 @@ theorem chunk26_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
              mem := mem, aw := aw, pc := 11498, gas := 48 } := by
   dsimp only
   simp only [fvChunk26, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
-    List.length_cons, List.length_nil, swapStack_1, swap3, swapStack_5, swapStack_7,
-    List.getElem?_cons_zero, List.getElem?_cons_succ, Option.bind_some, ite_true]
+    List.length_cons, List.length_nil]
   rfl
 
 theorem chunk27_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
@@ -1005,7 +981,7 @@ theorem chunk27_run (env : ExecutionEnv .EVM) (mem : ByteArray) (aw : Nat)
   simp +decide only [fvChunk27, execSymOps_cons, execSymOps, SymOp.step, SymOp.pcDelta,
     List.length_cons, List.length_nil, swapStack_1, swap3, swapStack_4,
     Option.bind_some, ite_true,
-    Nat.reduceAdd, Nat.reduceSub, true_and, and_true,
+    Nat.reduceAdd, true_and,
     show (⟨0⟩ : UInt256).toNat = 0 by decide, hM, Bridge.Subroutines.SymBBMemHelpers.memExpGas_self]
   rfl
 
@@ -1483,7 +1459,7 @@ private theorem mem_chunk1_hmsg (cd : ByteArray) (d : DecodedVerifyCall)
                  show ¬ (0x40 ≤ i ∧ i < 0x40 + 32) by omega,
                  show ¬ (0x36 ≤ i ∧ i < 0x36 + 32) by omega,
                  show ¬ (0x24 ≤ i ∧ i < 0x24 + 32) by omega,
-                 show (0x12 ≤ i ∧ i < 0x12 + 32) by omega, ite_false, ite_true]
+                 show (0x12 ≤ i ∧ i < 0x12 + 32) by omega, ite_false]
       rw [uint256_toByteArray_getD w0 (i - 0x12) (by omega), hw0]
       simp only [List.append_assoc,
         List.getElem_append_right (show (d.sigBytes.take 18).length ≤ i by simp [hsigLen]; omega),
@@ -1494,7 +1470,7 @@ private theorem mem_chunk1_hmsg (cd : ByteArray) (d : DecodedVerifyCall)
                    show ¬ (0x60 ≤ i ∧ i < 0x60 + 32) by omega,
                    show ¬ (0x40 ≤ i ∧ i < 0x40 + 32) by omega,
                    show ¬ (0x36 ≤ i ∧ i < 0x36 + 32) by omega,
-                   show (0x24 ≤ i ∧ i < 0x24 + 32) by omega, ite_false, ite_true]
+                   show (0x24 ≤ i ∧ i < 0x24 + 32) by omega, ite_false]
         rw [uint256_toByteArray_getD w1 (i - 0x24) (by omega), hw1]
         simp only [List.append_assoc,
           List.getElem_append_right (show (d.sigBytes.take 18).length ≤ i by simp [hsigLen]; omega),
@@ -1526,7 +1502,7 @@ private theorem mem_chunk1_hmsg (cd : ByteArray) (d : DecodedVerifyCall)
                        show i - 54 - 10 = i - 0x40 by omega]
         · by_cases h5 : i < 128
           · simp only [show ¬ (0x80 ≤ i ∧ i < 0x80 + 32) by omega,
-                       show (0x60 ≤ i ∧ i < 0x60 + 32) by omega, ite_false, ite_true]
+                       show (0x60 ≤ i ∧ i < 0x60 + 32) by omega, ite_false]
             rw [uint256_toByteArray_getD w2 (i - 0x60) (by omega), hw2]
             simp only [List.append_assoc,
               List.getElem_append_right (show (d.sigBytes.take 18).length ≤ i by simp [hsigLen]; omega),
@@ -1535,7 +1511,7 @@ private theorem mem_chunk1_hmsg (cd : ByteArray) (d : DecodedVerifyCall)
               List.getElem_append_right (show ds.length ≤ i - (d.sigBytes.take 18).length - (topBytes d.PWord 18).length - (topBytes d.rootWord 18).length by simp [hsigLen, topBytes, hdsLen]; omega),
               List.getElem_append_left (show i - (d.sigBytes.take 18).length - (topBytes d.PWord 18).length - (topBytes d.rootWord 18).length - ds.length < (topBytes d.m0Word 32).length by simp [hsigLen, topBytes, hdsLen]; omega)]
             simp [hsigLen, topBytes, hdsLen, show i - 18 - 18 - 18 - 42 = i - 0x60 by omega]
-          · simp only [show (0x80 ≤ i ∧ i < 0x80 + 32) by omega, ite_true]
+          · simp only [show (0x80 ≤ i ∧ i < 0x80 + 32) by omega]
             rw [uint256_toByteArray_getD w3 (i - 0x80) (by omega), hw3]
             simp only [List.append_assoc,
               List.getElem_append_right (show (d.sigBytes.take 18).length ≤ i by simp [hsigLen]; omega),
@@ -1724,7 +1700,7 @@ private theorem u256_pTail_eq (w0 : UInt256) :
                  Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
       by_cases hlt : i - 176 < 80
       · simp only [hlt, decide_true, Bool.and_true, Bool.true_and,
-                   show i - 176 + 112 < 192 by omega, show i - 176 + 112 = i - 64 by omega]
+                   show i - 176 + 112 = i - 64 by omega]
       · simp only [hlt, decide_false, Bool.and_false, Bool.false_and]
     · simp only [h176, decide_false, Bool.and_false, Bool.false_and]
   rw [hmul, pTailWord_eq]
@@ -1858,11 +1834,11 @@ theorem evm_verdict_eq_expected (d : DecodedVerifyCall) (r2 w0 w1 w3 : UInt256)
   have hEqWord : UInt256.eq (UInt256.land r2 mask18) w1 =
       if UInt256.land r2 mask18 = w1 then ⟨1⟩ else ⟨0⟩ := by
     unfold UInt256.eq
-    by_cases h : UInt256.land r2 mask18 = w1 <;> simp [h, beq_iff_eq] <;> rfl
+    by_cases h : UInt256.land r2 mask18 = w1 <;> simp [h] <;> rfl
   have hIzWord : UInt256.isZero (UInt256.lor (UInt256.shiftLeft w0 ⟨0x90⟩) (UInt256.shiftLeft w3 ⟨0x20⟩)) =
       if UInt256.lor (UInt256.shiftLeft w0 ⟨0x90⟩) (UInt256.shiftLeft w3 ⟨0x20⟩) = ⟨0⟩ then ⟨1⟩ else ⟨0⟩ := by
     unfold UInt256.isZero UInt256.eq0 UInt256.fromBool Bool.toUInt256
-    by_cases h : UInt256.lor (UInt256.shiftLeft w0 ⟨0x90⟩) (UInt256.shiftLeft w3 ⟨0x20⟩) = ⟨0⟩ <;> simp [h, beq_iff_eq] <;> rfl
+    by_cases h : UInt256.lor (UInt256.shiftLeft w0 ⟨0x90⟩) (UInt256.shiftLeft w3 ⟨0x20⟩) = ⟨0⟩ <;> simp [beq_iff_eq] <;> rfl
   dsimp only [verdictW, b]
   rw [hEqWord, hIzWord]
   by_cases h1 : UInt256.land r2 mask18 = w1 <;>
@@ -1888,7 +1864,7 @@ theorem evm_verdict_eq_expected (d : DecodedVerifyCall) (r2 w0 w1 w3 : UInt256)
     simp only [h1, h2, ite_false, hnot, decide_false, Bool.false_and]
     decide
 
-private theorem toNat_take_bytes_eq_div (bs : List UInt8) (k : Nat) (hlen : bs.length = 32) (hk : k ≤ 32) :
+private theorem toNat_take_bytes_eq_div (bs : List UInt8) (k : Nat) (hlen : bs.length = 32) :
     leanSphincs.Spec.toNat (bs.take k) = leanSphincs.Spec.toNat bs / 2 ^ (8 * (32 - k)) := by
   have h1 : bs = bs.take k ++ bs.drop k := (List.take_append_drop k bs).symm
   have hdLen : (bs.drop k).length = 32 - k := by simp [hlen]
@@ -1918,7 +1894,7 @@ private theorem toNat_drop_take_eq (bs : List UInt8) (off k : Nat) (hlen : bs.le
     rw [← List.take_append_drop off (bs.take (off + k)), List.take_take, Nat.min_eq_left (by omega),
         List.drop_take]
     simp [show off + k - off = k by omega]
-  have h1 := toNat_take_bytes_eq_div bs (off + k) hlen h
+  have h1 := toNat_take_bytes_eq_div bs (off + k) hlen
   rw [htake] at h1
   have hcat : ∀ (a b : List UInt8),
       leanSphincs.Spec.toNat (a ++ b) = leanSphincs.Spec.toNat a * 2 ^ (8 * b.length) + leanSphincs.Spec.toNat b := by
@@ -1966,7 +1942,7 @@ theorem evalDigest_components (R P root m : leanSphincs.Spec.Bytes) :
         Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide)),
         ← h23eq, h23, show 8 * (32 - (23 + 1)) = 64 by decide, show 8 * 1 = 8 by decide,
         Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide))]
-  · have htake20 := toNat_take_bytes_eq_div dBytes 20 hdLen (by decide)
+  · have htake20 := toNat_take_bytes_eq_div dBytes 20 hdLen
     rw [htake20, show 8 * (32 - 20) = 96 by decide]
     apply List.map_congr_left
     intro c hc
@@ -3368,8 +3344,7 @@ theorem fun_verify_fors_stage
           (((d.sigBytes.drop 18).take 3168).drop (198 * c)).take 198), c)) := by
       apply List.ext_getElem (by simp)
       intro j hj1 hj2
-      simp only [List.length_zipIdx, List.length_zip, List.length_map, List.length_range, Nat.min_self] at hj1
-      simp [List.getElem_zipIdx, List.getElem_zip, hj1]
+      simp [List.getElem_zipIdx, List.getElem_zip]
     rw [hzip, List.map_map]
     have hr16 : List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] := rfl
     rw [hr16]
