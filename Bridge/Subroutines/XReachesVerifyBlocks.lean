@@ -3,7 +3,6 @@ import Bridge.Subroutines.SubroutineContracts
 import Bridge.Subroutines.XReturnOp
 import Bridge.Subroutines.XReachesOps
 import Bridge.Subroutines.SymBBSound
-import Bridge.SpecBridge.DenoteVerifyModel
 
 /-!
 # `fun_verify` (`0x28db..0x2d08`) straight-line stepping
@@ -1010,15 +1009,7 @@ theorem leaves_cover_entries :
 /-- Sixteen `FORS` return pcs, three `WOTS`, two `path5`, one `path18`. -/
 theorem fors_site_count : forsCallRetPcs.length = 16 := by decide
 
-/-- `Hyp_handler` is the denote half: `expectedVerdict` is the spec verdict. -/
-theorem handler_half (h : Hyp_handler) (d : DecodedVerifyCall) :
-    expectedVerdict d = true ↔
-      (d.PWord % 2 ^ 112 = 0 ∧ d.rootWord % 2 ^ 112 = 0 ∧ d.m1Word % 2 ^ 224 = 0) ∧
-      evalSpecVerify (topBytes d.PWord 18 ++ topBytes d.rootWord 18)
-        (topBytes d.m0Word 32 ++ topBytes d.m1Word 4) d.sigBytes = true :=
-  (h d).2
-
-/-- `Hyp_subroutines` for the early-exit sink: from `0x2d00` the machine runs
+/-- Early-exit sink: from `0x2d00` the machine runs
 `fvChunk28` and `RETURN`s at `0x2d07`. The caller has already `JUMPI`'d here
 because `sigLen ≠ 5646` or one of `ok0, ok1, ok2` is zero, so the returned word
 is the false encoding. -/

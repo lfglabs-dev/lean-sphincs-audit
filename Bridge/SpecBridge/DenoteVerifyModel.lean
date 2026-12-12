@@ -10,8 +10,6 @@ Connects the **literal** 163-statement `verify` `FunctionSpec` imported from unm
 2. `exec_verifyForsStep` & `exec_verifyForsLoop`: proves that statements `[34..113]` execute all
    16 FORS trees via `buildInternalCallHandler` (`handler_fors_spec`) and populate `[96, 424)`
    with `P ‖ adrs(0, tree, FORS_ROOTS, leaf) ‖ 16 FORS roots`.
-3. `exec_verifyFinalStmts`: proves that statements `[160..162]` return `[1]` iff
-   `(P, root, m1)` are canonical AND `h / 2^112 = root / 2^112` (using `finalCheck_iff`).
 -/
 
 namespace Bridge.SpecBridge.DenoteVerifyModel
@@ -482,8 +480,6 @@ theorem exec_verifyForsLoop
     · rw [hsliceE, show stk.world = wk from rfl, hslicek,
           List.range_succ, List.flatMap_append, List.flatMap_singleton, List.append_assoc, hcdk]
 
-/-! ### Discharging the frozen handler obligation (`Bridge.Statement.Hyp_handler`) -/
-
 /-- The imported `LeanSphincs.sol` model contains exactly six functions: the public
     `verify` and the five outlined internal Yul helpers
     (`__yul_verify_chain`, `__yul_verify_wots`, `__yul_verify_path5`,
@@ -500,13 +496,5 @@ theorem expectedVerdict_iff (d : DecodedVerifyCall) :
         (topBytes d.m0Word 32 ++ topBytes d.m1Word 4)
         d.sigBytes = true := by
   simp only [expectedVerdict, Bool.and_eq_true, decide_eq_true_iff]
-
-/-- **Discharged Obligation 5 (`handler`)**: the frozen `Bridge.Statement.Hyp_handler`,
-    connecting the literal imported `Bridge.Model.model` (six functions) to `expectedVerdict`.
-    Zero `sorry`, zero `native_decide`, zero `bv_decide`, zero `ofReduceBool`;
-    axioms ⊆ `{propext, Classical.choice, Quot.sound}`. -/
-theorem hyp_handler : Bridge.Statement.Hyp_handler := by
-  intro d
-  exact ⟨model_functions_length, expectedVerdict_iff d⟩
 
 end Bridge.SpecBridge.DenoteVerifyModel

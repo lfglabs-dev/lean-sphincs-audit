@@ -16,6 +16,8 @@ import Bridge.SpecBridge.DenoteForsModel
 import Bridge.SpecBridge.DenoteWotsEquiv
 import Bridge.SpecBridge.DenoteWotsModel
 import Bridge.SpecBridge.DenoteVerifyEquiv
+import Bridge.SpecBridge.DenoteVerifyModel
+import Bridge.Subroutines.SubroutineHypBridge
 import Bridge.Subroutines.BytecodeJumpdestCert
 import Bridge.Subroutines.PureBytecodeFrame
 import Bridge.Subroutines.PureExecutionFrame
@@ -117,6 +119,16 @@ def assertCleanAxioms (declName : Name) : CoreM Unit := do
   assertCleanAxioms ``Bridge.Subroutines.XReachesDispatcher.X_REVERT_zero_zero
   assertCleanAxioms ``Bridge.Subroutines.XReachesDispatcher.X_push0_dup1_revert
   assertCleanAxioms ``Bridge.Theorem.leanSphincs_deployed_bytecode_correct_unconditional
+  assertCleanAxioms ``Bridge.Subroutines.XReachesVerify.hyp_gas
+  assertCleanAxioms ``Bridge.Subroutines.XReachesPureMeta.X_pure_fuel_unique
+  assertCleanAxioms ``Bridge.Subroutines.SubroutineHypBridge.hyp_fors
+  assertCleanAxioms ``Bridge.Subroutines.SubroutineHypBridge.hyp_path
+  assertCleanAxioms ``Bridge.Subroutines.SubroutineHypBridge.hyp_wots
+  assertCleanAxioms ``Bridge.SpecBridge.DenoteVerifyModel.importedVerifyBody_eq
+  assertCleanAxioms ``Bridge.SpecBridge.DenoteVerifyModel.exec_verifyForsStep
+  assertCleanAxioms ``Bridge.SpecBridge.DenoteVerifyModel.exec_verifyForsLoop
+  assertCleanAxioms ``Bridge.SpecBridge.DenoteVerifyModel.model_functions_length
+  assertCleanAxioms ``Bridge.SpecBridge.DenoteVerifyModel.expectedVerdict_iff
   IO.println "[AxiomsCheck] PASS: all checked theorems use only {propext, Classical.choice, Quot.sound}."
 
 #print axioms Bridge.Theorem.leanSphincs_deployed_bytecode_correct_unconditional

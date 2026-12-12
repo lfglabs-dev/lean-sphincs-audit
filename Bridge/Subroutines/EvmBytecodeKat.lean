@@ -26,6 +26,7 @@ open Bridge.Statement Bridge.Subroutines
 open Compiler.Proofs.YulGeneration.BytecodeTranslationValidation
 
 #guard deployedValidJumps == ((scanValidJumpdests deployedCodeList).reverse.map UInt256.ofNat).toArray
+#guard deployedValidJumps == EvmYul.EVM.D_J Bridge.Artifact.deployedBytecode ⟨0⟩
 #guard cancunGasCeiling == 102500 && cancunGasCeilingValid == 84000
 
 /-- Encode a 256-bit `Nat` as 32 big-endian bytes. -/

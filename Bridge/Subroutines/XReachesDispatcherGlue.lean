@@ -334,7 +334,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
       · obtain ⟨g, hgX, hgV⟩ :=
           X_short_calldata_reverts (validJumps := deployedValidJumps) (fuel := 0)
             hcode hpc hstack haw h4 (by unfold cancunGasCeiling at hgas; omega)
-        exact ⟨14, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+        exact ⟨14, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
       · have hsz4 : 4 ≤ s0.executionEnv.calldata.size := by omega
         by_cases hsel : readBeNat s0.executionEnv.calldata 0 4 = verifySelector
         · by_cases h164 : 164 ≤ s0.executionEnv.calldata.size
@@ -391,7 +391,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                       X_bad_sigLen_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
                         hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenB' hLenNo
                         hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
-                    exact ⟨77, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+                    exact ⟨77, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
                 · have hRelB' :
                       (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x84 32)).toNat ≤ 0xffffffffffffffff := by
                     rw [read32_toNat _ _ (by decide)]; exact hRB
@@ -421,7 +421,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                     X_bad_sigLen_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
                       hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelB' hRelF' hLenOver
                       hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
-                  exact ⟨67, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+                  exact ⟨67, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
               · have hRelB' :
                     (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x84 32)).toNat ≤ 0xffffffffffffffff := by
                   rw [read32_toNat _ _ (by decide)]; exact hRB
@@ -438,7 +438,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                   X_bad_relOff_fit_reverts (validJumps := deployedValidJumps) (fuel := 0)
                     hcode hpc hstack haw hmem hval h164 hszLt hselW hRelB' hRelNo
                     hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
-                exact ⟨57, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+                exact ⟨57, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
             · have hRelOver :
                   0xffffffffffffffff <
                     (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0x84 32)).toNat := by
@@ -452,7 +452,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
                 X_bad_relOff_bound_reverts (validJumps := deployedValidJumps) (fuel := 0)
                   hcode hpc hstack haw hmem hval (by unfold cancunGasCeiling at hgas; omega) hszLt hselW hRelOver
                   hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
-              exact ⟨49, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+              exact ⟨49, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
           · have hselW :
                 UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ =
                   ⟨0xf2fd7e98⟩ := by
@@ -462,7 +462,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
             obtain ⟨g, hgX, hgV⟩ :=
               X_short_abi_reverts (validJumps := deployedValidJumps) (fuel := 0)
                 hcode hpc hstack haw hmem hval hsz4 hshort hselW hjd11 hjd24 hjda6 (by unfold cancunGasCeiling at hgas; omega)
-            exact ⟨34, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+            exact ⟨34, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
         · have hbad :
               UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
                 ⟨0xf2fd7e98⟩ := by
@@ -474,7 +474,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
           obtain ⟨g, hgX, hgV⟩ :=
             X_bad_selector_reverts (validJumps := deployedValidJumps) (fuel := 0)
               hcode hpc hstack haw hsz4 (by unfold cancunGasCeiling at hgas; omega) hbad hjd11 (by unfold cancunGasCeiling at hgas; omega)
-          exact ⟨24, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+          exact ⟨24, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
   · have hvalNe : s0.executionEnv.weiValue ≠ ⟨0⟩ := by
       intro h; apply hval0; simpa [h]
     simp only [show (s0.executionEnv.weiValue == ⟨0⟩) = false from by simpa using hval0]
@@ -482,7 +482,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
     · obtain ⟨g, hgX, hgV⟩ :=
         X_short_calldata_reverts (validJumps := deployedValidJumps) (fuel := 0)
           hcode hpc hstack haw h4 (by unfold cancunGasCeiling at hgas; omega)
-      exact ⟨14, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+      exact ⟨14, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
     · have hsz4 : 4 ≤ s0.executionEnv.calldata.size := by omega
       by_cases hsel : readBeNat s0.executionEnv.calldata 0 4 = verifySelector
       · have hselW :
@@ -494,7 +494,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
           X_nonzero_weiValue_reverts (validJumps := deployedValidJumps) (fuel := 0)
             hcode hpc hstack haw hmem hsz4 (by omega) hselW hvalNe hjd11 hjd24 hjda6
             (by unfold cancunGasCeiling at hgas; omega)
-        exact ⟨27, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+        exact ⟨27, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
       · have hbad :
             UInt256.shiftRight (uInt256OfByteArray (s0.executionEnv.calldata.readBytes 0 32)) ⟨0xe0⟩ ≠
               ⟨0xf2fd7e98⟩ := by
@@ -506,7 +506,7 @@ theorem hyp_dispatcher : Bridge.Statement.Hyp_dispatcher := by
         obtain ⟨g, hgX, hgV⟩ :=
           X_bad_selector_reverts (validJumps := deployedValidJumps) (fuel := 0)
             hcode hpc hstack haw hsz4 (by unfold cancunGasCeiling at hgas; omega) hbad hjd11 (by unfold cancunGasCeiling at hgas; omega)
-        exact ⟨24, g, by simpa using hgX, by rw [hgV]; unfold dispatcherValidGas; omega⟩
+        exact ⟨24, g, by simpa using hgX, by rw [hgV]; omega, by rw [hgV]; unfold dispatcherValidGas; omega⟩
 
 end Bridge.Subroutines.XReachesDispatcherGlue
 

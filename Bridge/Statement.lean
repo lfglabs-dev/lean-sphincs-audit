@@ -2,82 +2,20 @@ import Bridge.Artifact.Bytecode
 import Bridge.Keccak.Equivalence
 import Bridge.Frames.BitVecArithmetic
 import Bridge.Frames.ScratchWindow
-import Bridge.Model.ImportedLeanSphincs
 import Scheme.Spec
 import EvmYul.EVM.Proof.Block
 import EvmYul.EVM.JumpdestTotal
 
 /-!
-# Audited specification (`statement_v3_audited`)
+# Bytecode verification statement
 
-Counterexample audit of `Bridge.Statement` (HEAD `50366f6`) against
-`EvmYul.MachineState.keccak256` / `ByteArray.write` / `EVM.X`.
+An empty entry memory is essential: the dispatcher initializes the free-memory
+word, but hash operations also read scratch bytes below it. Zero active words
+alone do not constrain the backing bytes in this model.
 
-## Concrete counterexample (A)
-
-`MachineState.keccak256` hashes `memory.readWithPadding`, which does **not**
-consult `activeWords`. `lookupMemory` does (`addr ≥ activeWords * 32 → 0`),
-so `MLOAD` is clean and `KECCAK256` is not. `ByteArray.write` (hence `MSTORE`
-and `CALLDATACOPY`) splices only the written span:
-
-* `write_eq_of_fits` keeps `dest[0, destAddr)` and `dest[destAddr+len, size)`;
-* the dispatcher’s only store is `MSTORE(0x40, 0x80)`
-  (`XReachesDispatcherFull`: `toByteArray.write 0 s0.memory 0x40 32`).
-
-So a dirty prefix survives into `fun_verify`. The Yul body hashes it:
-
-* `mstore(0x28, calldataload p); keccak256(0, 0x3a)` reads `[0x00, 0x28)`;
-* `mstore(8, …); keccak256(0, 0x4c)` reads `[0x00, 0x08)` and `[0x28, 0x4c)`.
-
-`Hyp_subroutines` / `Hyp_gas` quantify over **every** `IsFunVerifyEntry`.
-`IsFunVerifyEntry` fixed `activeWords = 3` and not `memory`, so both were
-false of the real bytecode: two states with the same stack, gas and calldata
-but different `memory[0]` take different `KECCAK256` branches and can spend
-different gas, and neither residual equals `expectedVerdict`.
-
-`Hyp_dispatcher` as proved (`XReachesDispatcherGlue.hyp_dispatcher`) does not
-constrain `s0.memory`. The one-line propagation is
-`hmem : s0.memory = ByteArray.empty` on `Hyp_dispatcher` and on the top-level
-theorem. With that hypothesis the reached `sMid` has
-`memory = (⟨0x80⟩).toByteArray.write 0 ByteArray.empty 0x40 32`, i.e.
-`[0x00, 0x40) = 0` and word `0x40 = 0x80`. `IsFunVerifyEntry` now requires
-exactly that image, so the universal quantifiers are the states the
-dispatcher actually produces.
-
-`Hyp_handler` is unchanged (`DenoteVerifyModel.hyp_handler` still closes it).
-
-## (B)
-
-`Hyp_fors` / `Hyp_path` / `Hyp_wots` are the internal-call frame the five
-`X_*_contract` leaves actually provide. Entry is `SubroutineEntry` plus the
-exact call stack (handler arguments on top of `retPc`), the valid-pointer /
-`activeWords` bounds, and the gas floor. The post-state is the return pc,
-`PreservesWorld`, and the returned word (`ReturnsWord`; `ReturnsWots` for
-`0x19f2`), with a gas delta of at most the real ceiling (`forsGas = 1363`,
-`pathGas = 2313`, `wotsGas = 40116`).
-
-## Concrete gas counterexample (C): `84,000` vs `102,500` on invalid signatures
-
-`fun_wots` (`0x19f2..0x228d`) executes all 36 `fun_chain` calls (`0x0376`)
-*before* checking whether the WOTS checksum `sum == 340` (`ok = 1`).
-
-* **Valid signatures (`expectedVerdict d = true`, so `ok0 = ok1 = ok2 = 1`)**:
-  On every layer `∑_{i=0}^{35} (15 - d_i) = 200`. Since
-  `chainGasExact start ≤ 92 + 65 * (15 - start)` for all `start ≤ 15`
-  (verified across all 16 cases in `XReachesWotsWide.chainGasExact_linear`),
-  each `ok = 1` WOTS call costs at most `36 * 92 + 65 * 200 + 2,208 = 18,520`
-  gas, and total Cancun execution gas is at most
-  `288 + 27,151 + 3 * 18,520 = 82,999 ≤ 84,000 = cancunGasCeilingValid`.
-* **Invalid signatures with `ok0 = 1, ok1 = 1, ok2 = 0`**:
-  Layer 2 still runs all 36 `fun_chain` calls (up to `36 * 1,053 + 2,208 = 40,116`
-  gas). Flipping Layer 2's 4-byte nonce so that `∑ (15 - d_i) ≥ 300` causes
-  `EvmYul.EVM.X` to exceed `84,000` gas and hit `OutOfGas` when
-  `s0.gasAvailable = 84,000`. The universal worst-case over ALL inputs (valid
-  and invalid) is `288 + (27,151 - 2,313) + 2 * 18,520 + 40,116 = 102,282 ≤ 102,500 = cancunGasCeiling`.
-
-Therefore `cancunGasCeiling := 102500` is the universal worst-case ceiling
-over all inputs, while `cancunGasCeilingValid := 84000` preserves the exact
-`84,000` ceiling for all valid signatures (`expectedVerdict d = true`).
+Each WOTS layer runs all 36 chains before testing its checksum. Acceptance
+implies that each layer passed, which bounds the total chain iterations more
+tightly. Both ceilings bound consumption, not the minimum entry gas.
 -/
 
 namespace Bridge.Statement
@@ -245,6 +183,7 @@ def Hyp_dispatcher : Prop :=
     | _, _ =>
         ∃ (fuel : Nat) (g : UInt256),
           EVM.X fuel deployedValidJumps s0 = .ok (.revert g ByteArray.empty) ∧
+          g.toNat ≤ s0.gasAvailable.toNat ∧
           s0.gasAvailable.toNat - g.toNat ≤ dispatcherValidGas
 
 def Hyp_fors : Prop :=
@@ -273,18 +212,7 @@ def Hyp_wots : Prop :=
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
       IsInternalReturn s s' retPc word wotsGas
 
-def Hyp_handler : Prop :=
-  ∀ (d : DecodedVerifyCall),
-    Bridge.Model.model.functions.length = 6 ∧
-    (expectedVerdict d = true ↔
-      (d.PWord % 2 ^ 112 = 0 ∧ d.rootWord % 2 ^ 112 = 0 ∧ d.m1Word % 2 ^ 224 = 0) ∧
-      evalSpecVerify
-        (topBytes d.PWord 18 ++ topBytes d.rootWord 18)
-        (topBytes d.m0Word 32 ++ topBytes d.m1Word 4)
-        d.sigBytes = true)
-
-def Hyp_subroutines : Prop :=
-  Hyp_fors → Hyp_path → Hyp_wots → Hyp_handler →
+def VerifierCorrect : Prop :=
   ∀ (sMid : EVM.State) (d : DecodedVerifyCall),
     IsFunVerifyEntry sMid d →
     ∃ (fuel : Nat) (sEnd : EVM.State),
@@ -314,40 +242,9 @@ theorem entry_stack_height (s : EVM.State) (d : DecodedVerifyCall) (h : IsFunVer
   refine ⟨?_, hlt⟩
   simp [hstack, funVerifyEntryStack]
 
-/-- `Hyp_subroutines` is the only obligation that consumes the three internal
-frames. Each call site in `fun_verify` (`0x00aa`, `0x0376`/`0x19f2`,
-`0x228e`/`0x23ec`) is an `IsInternalEntry` whose `retPc` is a `PUSH2` immediate
-already on the stack, and each `IsInternalReturn` gives back one word, the
-tail stack, the zero scratch prefix and a gas delta ≤ the frame budget.
-`6 * forsGas + wots`/`path` budgets stay under `cancunGasCeiling - 288`. -/
-theorem subroutines_frames_compose
-    (hF : Hyp_fors) (hP : Hyp_path) (hW : Hyp_wots) :
-    ∀ (s : EVM.State) (retPc : UInt256) (t base p h0 e pth bse : UInt256),
-      IsInternalEntry s ⟨0x00aa⟩ retPc [t, base, p] forsGas →
-      p.toNat + 0xb4 < 2 ^ 256 →
-      ((IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, pth, bse] pathGas ∧ pth.toNat + 0x48 < 2 ^ 256) ∨
-        (IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, pth, bse] pathGas ∧ pth.toNat + 0x132 < 2 ^ 256)) →
-      ((∃ d v, IsInternalEntry s ⟨0x0376⟩ retPc [d, v] wotsGas) ∨
-        (∃ M pw bw, IsInternalEntry s ⟨0x19f2⟩ retPc [M, pw, bw] wotsGas 25 ∧
-          pw.toNat + 0x27a < 2 ^ 256 ∧
-          (s.memory.readWithPadding 0x60 8).data.toList = (s.memory.readWithPadding 0 8).data.toList)) →
-      ∃ sF sP sW wF wP wW, IsInternalReturn s sF retPc wF forsGas ∧
-        IsInternalReturn s sP retPc wP pathGas ∧
-        IsInternalReturn s sW retPc wW wotsGas := by
-  intro s retPc t base p h0 e pth bse hFors hpF hPath hWots
-  obtain ⟨_, _, sF, _, _, hRF⟩ := hF s retPc t base p hFors hpF
-  obtain ⟨_, _, sP, _, _, hRP⟩ := hP s retPc h0 e pth bse hPath
-  obtain ⟨_, _, sW, _, _, hRW⟩ := hW s retPc hWots
-  exact ⟨sF, sP, sW, _, _, _, hRF, hRP, hRW⟩
-
 theorem leanSphincs_deployed_bytecode_correct
     (h_dispatcher : Hyp_dispatcher)
-    (h_fors : Hyp_fors)
-    (h_path : Hyp_path)
-    (h_wots : Hyp_wots)
-    (h_handler : Hyp_handler)
-    (h_subroutines : Hyp_subroutines)
-    (h_gas : Hyp_gas)
+    (verifier : VerifierCorrect)
     (s0 : EVM.State)
     (hcode : s0.executionEnv.code = Bridge.Artifact.deployedBytecode)
     (hpc : s0.pc = ⟨0⟩)
@@ -363,32 +260,34 @@ theorem leanSphincs_deployed_bytecode_correct
             .ok (.success sEnd (abiEncodeBool (expectedVerdict d))) ∧
           sEnd.accountMap = s0.accountMap ∧
           sEnd.substate.logSeries = s0.substate.logSeries ∧
+          sEnd.gasAvailable.toNat ≤ s0.gasAvailable.toNat ∧
           s0.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling ∧
           (expectedVerdict d = true →
             s0.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid)
     | _, _ =>
         ∃ (fuel : Nat) (g : UInt256),
           EVM.X fuel deployedValidJumps s0 = .ok (.revert g ByteArray.empty) ∧
+          g.toNat ≤ s0.gasAvailable.toNat ∧
           s0.gasAvailable.toNat - g.toNat ≤ cancunGasCeiling := by
   have hdisp := h_dispatcher s0 hcode hpc hstack haw hmem hszLt hgas
   cases hv : (s0.executionEnv.weiValue == ⟨0⟩) with
   | false =>
       simp only [hv] at hdisp ⊢
-      obtain ⟨fuel, g, hX, hg⟩ := hdisp
-      exact ⟨fuel, g, hX, by unfold cancunGasCeiling dispatcherValidGas at *; omega⟩
+      obtain ⟨fuel, g, hX, nonincrease, hg⟩ := hdisp
+      exact ⟨fuel, g, hX, nonincrease, by unfold cancunGasCeiling dispatcherValidGas at *; omega⟩
   | true =>
       cases hd : decodeVerifyCalldata s0.executionEnv.calldata with
       | none =>
           simp only [hv, hd] at hdisp ⊢
-          obtain ⟨fuel, g, hX, hg⟩ := hdisp
-          exact ⟨fuel, g, hX, by unfold cancunGasCeiling dispatcherValidGas at *; omega⟩
+          obtain ⟨fuel, g, hX, nonincrease, hg⟩ := hdisp
+          exact ⟨fuel, g, hX, nonincrease, by unfold cancunGasCeiling dispatcherValidGas at *; omega⟩
       | some d =>
           simp only [hv, hd] at hdisp ⊢
           obtain ⟨sMid, fuel0, hReach, _, haccMid, hlogMid, hEntry, hgMid⟩ := hdisp
-          obtain ⟨fuelSub, sEnd, hXSub, haccSub, hlogSub, _, hGasBound, hGasValid⟩ :=
-            h_subroutines h_fors h_path h_wots h_handler sMid d hEntry
-          have hGasAny := h_gas sMid sEnd d (fuelSub + 1) (abiEncodeBool (expectedVerdict d)) hEntry hXSub
-          refine ⟨fuelSub + 1 + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid, ?_, ?_⟩
+          obtain ⟨fuelSub, sEnd, hXSub, haccSub, hlogSub, nonincrease, hGasBound, hGasValid⟩ :=
+            verifier sMid d hEntry
+          refine ⟨fuelSub + 1 + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid,
+            nonincrease.trans (hgMid.le.trans (Nat.sub_le _ _)), ?_, ?_⟩
           · rw [(hReach fuelSub).X_eq]; exact hXSub
           · unfold cancunGasCeiling dispatcherValidGas at *
             omega

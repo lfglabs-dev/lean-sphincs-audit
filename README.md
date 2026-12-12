@@ -7,7 +7,7 @@ It uses at most **84,000 execution gas when it accepts** and **102,500 on any
 covered call** under the pinned Cancun EVM model.
 
 **Review status:** [clean CI](https://github.com/lfglabs-dev/lean-sphincs-audit/actions/runs/48969810171)
-checked [the baseline proof](Bridge/Theorem.lean#L69), examples and axiom list.
+checked [the baseline proof](Bridge/Theorem.lean#L15), examples and axiom list.
 Dependency updates and release approval are still in progress.
 
 ## What callers can rely on within the model
@@ -18,7 +18,7 @@ frame and calldata shorter than 2⁶³ bytes.
 
 | Call | Outcome |
 |---|---|
-| Sends ETH or fails the [decoder](Bridge/Statement.lean#L109) | Reverts with empty output |
+| Sends ETH or fails the [decoder](Bridge/Statement.lean#L47) | Reverts with empty output |
 | Decodes with no ETH but has noncanonical field padding | Returns `false` |
 | Decodes with canonical fields and no ETH | Returns the Lean verifier's boolean |
 
@@ -44,7 +44,7 @@ Lean 4 specification ── concrete Keccak ────────────
    to the upstream Lean definitions.
 3. Follow the [dispatcher](Bridge/Subroutines/XReachesDispatcherGlue.lean) and
    [verifier](Bridge/Subroutines/XReachesVerify.lean) through the formal EVM.
-   The [final theorem](Bridge/Theorem.lean#L69) combines the return, revert and
+   The [final theorem](Bridge/Theorem.lean#L15) combines the return, revert and
    gas results. The [Verity import](Bridge/Model/ImportedLeanSphincs.lean) is
    checked separately; the theorem's execution target is bytecode, not Yul.
 
