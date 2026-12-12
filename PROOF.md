@@ -52,6 +52,16 @@ The [specification card](SPEC_CARD.md) lists the preconditions and outcomes.
 | Which code does the result cover? | [Compiler and byte comparison](scripts/check_pins.py) and [regeneration](scripts/check_generated.py) | Trust the provenance of the inputs and the comparison tools for source attribution. Compare on-chain runtime bytes independently before applying it to an address. |
 | Does the importer agree on examples? | [Import coverage](Bridge/Model/ImportedLeanSphincs.lean), [model examples](Bridge/Model/DifferentialKat.lean) and [machine examples](Bridge/Subroutines/EvmBytecodeKat.lean) | Neither coverage nor sampled execution proves Solidity-to-model equivalence. The release theorem reasons about runtime bytes directly. |
 
+The [runtime check](Bridge/RuntimeCheck.lean) walks the types and bodies behind
+the verdict, ABI decoder and encoder, runtime bytes, jump list and `ffi.KEC`.
+It rejects opaque definitions and `extern`, `implemented_by` or `csimp`
+substitutions outside Lean's `Init`, `Lean` and `Std` modules. This checks for
+drift in the executable examples' building blocks, not compiler correctness.
+The **whole interpreter** is not free of runtime hooks: its general precompile
+paths reference SHA-256, BLAKE2 and `totallySafePerformIO`. The verifier does
+not invoke precompiles. The kernel checks the execution proof against Lean
+definitions, not results from running those external implementations.
+
 The [regeneration check](scripts/check_generated.py) runs eleven proof generators
 in a temporary tree with an initially empty `Bridge/Subroutines` directory.
 It compares 18 Lean files byte-for-byte, including the chain and WOTS chunks,
