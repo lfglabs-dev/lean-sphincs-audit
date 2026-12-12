@@ -2,7 +2,7 @@
 """Deterministic Stage-0 / CI pin & round-trip checker for `lean-sphincs-verity-bridge`.
 
 Verifies:
-1. Submodule commits / upstream ancestry & clean working trees:
+1. Exact committed gitlinks, upstream ancestry & clean working trees:
    - `vendor/lean-sphincs` == exact `86b9b9b59cb34ffb167fa28fb883d322c7a8bb67` (zero working-tree changes)
    - `vendor/verity` descends from `2b60d04b1138d7a82dd7806b1597fc9c554e5621` (clean working tree)
    - `vendor/evmyul` descends from `89cfc376f49f2b460c158cc8386d775ff93b4ca2` (clean working tree)
@@ -10,7 +10,7 @@ Verifies:
    `14f995ed9b5671a00c65781442a3e3b9907699c2b613ade9083929585a9beff0`.
 3. Pinned `solc 0.8.33+commit.64118f21` binary SHA-256 matches official Ethereum release pin,
    and compiling `LeanSphincs.sol` (`viaIR=true, optimizer.runs=1000000, evmVersion="cancun"`)
-   reproduces `artifacts/LeanSphincs.deployed.hex` (11,582 bytes, 83 valid `JUMPDEST`s, 0 loops)
+   reproduces `artifacts/LeanSphincs.deployed.hex` (11,582 bytes, 83 executable `JUMPDEST`s)
    and `artifacts/LeanSphincs.irOptimized.yul` byte-for-byte.
 4. Recompiling `artifacts/LeanSphincs.irOptimized.yul` with `solc 0.8.33` (`language="Yul"`,
    `details.yul=false`) reproduces the exact 11,582-byte `deployedBytecode` byte-for-byte.
@@ -29,6 +29,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -106,6 +107,13 @@ def check_submodules(allow_dirty_vendors: bool = False) -> None:
     verity_repo = ROOT / "vendor" / "verity"
     evmyul_repo = ROOT / "vendor" / "evmyul"
 
+    for repo in (ls_repo, verity_repo, evmyul_repo):
+        path = repo.relative_to(ROOT)
+        expected = git(ROOT, "rev-parse", f"HEAD:{path}")
+        actual = git(repo, "rev-parse", "HEAD")
+        if actual != expected:
+            raise AssertionError(f"{path} HEAD {actual} != committed gitlink {expected}")
+
     ls_head = git(ls_repo, "rev-parse", "HEAD")
     if ls_head != EXPECTED_LEAN_SPHINCS_SHA:
         raise AssertionError(f"vendor/lean-sphincs HEAD {ls_head} != {EXPECTED_LEAN_SPHINCS_SHA}")
@@ -126,7 +134,11 @@ def check_submodules(allow_dirty_vendors: bool = False) -> None:
             dirty = git(repo, "status", "--porcelain")
             if dirty:
                 raise AssertionError(f"{name} has uncommitted changes:\n{dirty}")
-    print("[OK] Submodule SHAs, ancestry, and git cleanliness verified.")
+    print("[OK] Submodule SHAs and ancestry verified.")
+    if allow_dirty_vendors:
+        print("[SKIP] Verity and EVMYulLean cleanliness checks disabled.")
+    else:
+        print("[OK] Clean vendor working trees.")
 
 
 def scan_executable_bytecode(raw: bytes) -> tuple[int, list[int]]:
@@ -214,8 +226,8 @@ def check_solc_and_artifacts(solc: Path, check_lean_yul_eval: bool = True) -> No
 
     raw_bytes = bytes.fromhex(deployed_hex)
     exec_len, jumpdests = scan_executable_bytecode(raw_bytes)
-    assert "for " not in "\n".join(normalize_yul_tokens(ir_opt)), "Unexpected `for` loop in irOptimized!"
-    print(f"[OK] Fresh solc-0.8.33 parity: {len(raw_bytes)} B deployed ({exec_len} B code + 53 B CBOR), {len(jumpdests)} JUMPDESTs, 0 loops.")
+    assert "for" not in normalize_yul_tokens(ir_opt), "Unexpected `for` loop in irOptimized!"
+    print(f"[OK] Fresh solc-0.8.33 parity: {len(raw_bytes)} B deployed ({exec_len} B code + 53 B CBOR), {len(jumpdests)} JUMPDESTs, no Yul `for` tokens.")
 
     # Check Yul -> EVM round-trip on solc's irOptimized
     out_yul = run_solc_json(
@@ -238,26 +250,25 @@ def check_solc_and_artifacts(solc: Path, check_lean_yul_eval: bool = True) -> No
     bc_lean = (ROOT / "Bridge" / "Artifact" / "Bytecode.lean").read_text()
     chunks = re.findall(r'private\s+def\s+hexChunk\d+\s*:\s*String\s*:=\s*"([0-9a-fA-F]+)"', bc_lean)
     assert chunks and "".join(chunks).lower() == deployed_hex.lower(), "Bridge/Artifact/Bytecode.lean bytes mismatch!"
-    print("[OK] Bridge/Artifact/Bytecode.lean matches 11,582-byte deployedBytecode byte-for-byte.")
+    print("[OK] Lean hex literals match the compiled bytes.")
 
     if check_lean_yul_eval:
         deployed_sub, cbor_hex = extract_deployed_subobject(ir_opt)
-        lean_cmd = (
-            f'import Bridge.Artifact.YulAst\n'
-            f'#eval IO.print (Bridge.Artifact.printLeanSphincsDeployedYul "{cbor_hex}")\n'
-        )
-        tmp_eval = ROOT / ".solc-cache" / "PrintYulCheck.lean"
-        tmp_eval.write_text(lean_cmd)
-        env = dict(**subprocess.os.environ, SANDBOXED_ALLOW_RAW_LAKE="1", LEAN_NUM_THREADS="1")
-        proc = subprocess.run(
-            ["lake", "env", "lean", str(tmp_eval)],
-            cwd=str(ROOT),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        printed_yul = proc.stdout
+        with tempfile.TemporaryDirectory(dir=ROOT / ".solc-cache") as tmp:
+            binary = Path(tmp) / "runtime.bin"
+            lean_cmd = (
+                'import Bridge.Artifact.Bytecode\n'
+                'import Bridge.Artifact.YulAst\n'
+                f'#eval IO.FS.writeBinFile "{binary.relative_to(ROOT)}" Bridge.Artifact.deployedBytecode\n'
+                f'#eval IO.print (Bridge.Artifact.printLeanSphincsDeployedYul "{cbor_hex}")\n'
+            )
+            printed_yul = subprocess.run(
+                ["lake", "env", "lean", "--stdin"], cwd=ROOT, input=lean_cmd,
+                stdout=subprocess.PIPE, text=True, check=True,
+            ).stdout
+            if binary.read_bytes() != raw_bytes:
+                raise AssertionError("Evaluated Bridge.Artifact.deployedBytecode differs from solc!")
+            print("[OK] Evaluated Lean runtime matches the compiled bytes.")
         toks_expected = normalize_yul_tokens(deployed_sub)
         toks_printed = normalize_yul_tokens(printed_yul)
         assert toks_printed == toks_expected, (
@@ -285,6 +296,8 @@ def check_solc_and_artifacts(solc: Path, check_lean_yul_eval: bool = True) -> No
 
 
 def main() -> int:
+    if not __debug__:
+        raise RuntimeError("Run without Python optimization: verification requires assertions")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-dirty-vendors", action="store_true", help="Allow uncommitted vendor branch edits during dev")
     parser.add_argument("--skip-lean-eval", action="store_true", help="Skip `lake env lean` YulAst pretty-print check")
@@ -293,7 +306,10 @@ def main() -> int:
     check_submodules(allow_dirty_vendors=args.allow_dirty_vendors)
     solc = ensure_solc()
     check_solc_and_artifacts(solc, check_lean_yul_eval=not args.skip_lean_eval)
-    print("ALL STAGE-0 PIN & ROUND-TRIP CHECKS PASSED.")
+    if args.skip_lean_eval:
+        print("[SKIP] Lean runtime evaluation and Lean Yul round-trip not checked.")
+    if not args.skip_lean_eval and not args.allow_dirty_vendors:
+        print("ALL STAGE-0 PIN & ROUND-TRIP CHECKS PASSED.")
     return 0
 
 
