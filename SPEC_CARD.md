@@ -1,7 +1,8 @@
 # LeanSphincs verifier specification
 
 **Status:** the [end-to-end theorem](Bridge/Theorem.lean#L69) is written without
-proof-hypothesis arguments. Fresh build, test and axiom certification are pending.
+proof-hypothesis arguments. [Baseline CI at `58bb69b`](https://github.com/lfglabs-dev/lean-sphincs-audit/actions/runs/48969810171)
+passed the clean build, examples, transitive axiom check and compiler round-trip.
 See the [frozen inputs and hashes](BASELINE.md) for the original target.
 
 ## Input domain

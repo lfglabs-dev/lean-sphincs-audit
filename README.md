@@ -6,8 +6,9 @@ returns the same answer as [the Lean 4 verifier](https://github.com/ethereum/lea
 It uses at most **84,000 execution gas when it accepts** and **102,500 on any
 covered call** under the pinned Cancun EVM model.
 
-**Review status:** [the proof](Bridge/Theorem.lean#L69) is written. Independent
-reproduction, dependency review and release approval are still in progress.
+**Review status:** [clean CI](https://github.com/lfglabs-dev/lean-sphincs-audit/actions/runs/48969810171)
+checked [the baseline proof](Bridge/Theorem.lean#L69), examples and axiom list.
+Dependency updates and release approval are still in progress.
 
 ## What callers can rely on within the model
 
@@ -48,6 +49,11 @@ Lean 4 specification ── concrete Keccak ────────────
    checked separately; the theorem's execution target is bytecode, not Yul.
 
 ## Reproduce the checks
+
+Use the [exact runtime](artifacts/LeanSphincs.deployed.hex). The compiler input
+names the source `LeanSphincs.sol`. Building it as `src/LeanSphincs.sol` in
+Foundry gives the same 11,529 executable bytes but different trailing metadata.
+The theorem requires **all 11,582 bytes** to match, not just the executable part.
 
 On Linux x86-64, install Git, Make, Python 3.10+, a C toolchain and Elan.
 From a fresh clone with network access:
