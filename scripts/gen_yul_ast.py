@@ -93,8 +93,8 @@ def lean_ident_for_fn(name: str) -> str:
     return f"yulFn_{clean}"
 
 
-def main() -> None:
-    ast_path = ROOT / "artifacts" / "LeanSphincs.irOptimizedAst.json"
+def main(output: Path = ROOT) -> None:
+    ast_path = output / "artifacts" / "LeanSphincs.irOptimizedAst.json"
     ast = json.loads(ast_path.read_text())
     dep = [s for s in ast["subObjects"] if s["name"] == "LeanSphincs_20_deployed"][0]
     stmts = dep["code"]["block"]["statements"]
@@ -247,7 +247,7 @@ def main() -> None:
     out.append("end Bridge.Artifact")
     out.append("")
 
-    target_path = ROOT / "Bridge" / "Artifact" / "YulAst.lean"
+    target_path = output / "Bridge" / "Artifact" / "YulAst.lean"
     target_path.write_text("\n".join(out))
     print(f"Wrote {target_path} ({len(out)} lines)")
 

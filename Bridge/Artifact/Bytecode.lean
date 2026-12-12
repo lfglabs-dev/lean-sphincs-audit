@@ -2955,6 +2955,8 @@ theorem deployedBytecode_size : deployedBytecode.size = 11582 := by
 #guard deployedBytecode.get! 0 == 0x60
 #guard deployedBytecode.get! 11581 == 0x33
 
+section RuntimeSlices
+
 /-- First 22 chunks (`0x0000..0x015f`, 352 bytes) covering the entire ABI dispatcher (`0x0000..0x00a9`)
     with 176 bytes of margin so `decode_append_left` / `checkCode_append_left` apply directly. -/
 def dispSlice : ByteArray :=
@@ -4362,10 +4364,6 @@ theorem deployedBytecode_chainLo_split :
   rw [← chainLoSlice_eq_lit]
   exact deployedBytecode_eq_chainLo_append
 
-end Bridge.Artifact
-
-namespace Bridge.Artifact
-
 private def chainHiPreB0 : ByteArray :=
   ((((baChunk0 ++ baChunk1) ++ (baChunk2 ++ (baChunk3 ++ baChunk4)) ++ (baChunk5 ++ baChunk6) ++ (baChunk7 ++ (baChunk8 ++ baChunk9)) ++ (baChunk10 ++ baChunk11) ++ (baChunk12 ++ (baChunk13 ++ baChunk14)) ++ (baChunk15 ++ baChunk16) ++ (baChunk17 ++ (baChunk18 ++ baChunk19))) ++ ((baChunk20 ++ baChunk21) ++ (baChunk22 ++ (baChunk23 ++ baChunk24)) ++ (baChunk25 ++ baChunk26) ++ (baChunk27 ++ (baChunk28 ++ baChunk29)) ++ (baChunk30 ++ baChunk31) ++ (baChunk32 ++ (baChunk33 ++ baChunk34)) ++ (baChunk35 ++ baChunk36) ++ (baChunk37 ++ (baChunk38 ++ baChunk39)))) ++ (((baChunk40 ++ baChunk41) ++ (baChunk42 ++ (baChunk43 ++ baChunk44)) ++ (baChunk45 ++ baChunk46) ++ (baChunk47 ++ (baChunk48 ++ baChunk49)) ++ (baChunk50 ++ baChunk51) ++ (baChunk52 ++ (baChunk53 ++ baChunk54)) ++ (baChunk55 ++ baChunk56) ++ (baChunk57 ++ (baChunk58 ++ baChunk59))) ++ ((baChunk60 ++ baChunk61) ++ (baChunk62 ++ (baChunk63 ++ baChunk64)) ++ (baChunk65 ++ baChunk66) ++ (baChunk67 ++ (baChunk68 ++ baChunk69)) ++ (baChunk70 ++ baChunk71) ++ (baChunk72 ++ (baChunk73 ++ baChunk74)) ++ (baChunk75 ++ baChunk76) ++ (baChunk77 ++ (baChunk78 ++ baChunk79)))))
 
@@ -4672,5 +4670,7 @@ theorem deployedBytecode_chainHi_split :
   refine ⟨?_, chainHiPre_size⟩
   rw [← chainHiSlice_eq_lit]
   exact deployedBytecode_eq_chainHi_append
+
+end RuntimeSlices
 
 end Bridge.Artifact
