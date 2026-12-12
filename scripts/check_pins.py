@@ -43,6 +43,7 @@ EXPECTED_EVMYUL_BASE_SHA = "89cfc376f49f2b460c158cc8386d775ff93b4ca2"
 EXPECTED_DEPLOYED_BYTES = 11582
 EXPECTED_JUMPDESTS = 83
 EXPECTED_SOL_SHA256 = "14f995ed9b5671a00c65781442a3e3b9907699c2b613ade9083929585a9beff0"
+EXPECTED_RUNTIME_SHA256 = "1060d844227330785088b971b28d86e57f47ec8e7cd468d6ed580005e8761394"
 
 SOLC_LONG_VERSION = "0.8.33+commit.64118f21"
 SOLC_SHA256 = {
@@ -230,6 +231,8 @@ def check_solc_and_artifacts(solc: Path, check_lean_yul_eval: bool = True) -> No
     assert ir_opt == art_yul, "artifacts/LeanSphincs.irOptimized.yul mismatch with fresh solc 0.8.33!"
 
     raw_bytes = bytes.fromhex(deployed_hex)
+    if sha256_bytes(raw_bytes) != EXPECTED_RUNTIME_SHA256:
+        raise AssertionError("Compiled runtime differs from the frozen release digest")
     exec_len, jumpdests = scan_executable_bytecode(raw_bytes)
     assert "for" not in normalize_yul_tokens(ir_opt), "Unexpected `for` loop in irOptimized!"
     print(f"[OK] Fresh solc-0.8.33 parity: {len(raw_bytes)} B deployed ({exec_len} B code + 53 B CBOR), {len(jumpdests)} JUMPDESTs, no Yul `for` tokens.")
