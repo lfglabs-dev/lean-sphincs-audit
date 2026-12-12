@@ -36,6 +36,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED_LEAN_SPHINCS_SHA = "86b9b9b59cb34ffb167fa28fb883d322c7a8bb67"
+EXPECTED_VERITY_SHA = "98167be3cb81b59729ddf446da6444ff56917483"
+EXPECTED_EVMYUL_SHA = "4ff6695505a7fec41f2ea947d213d6338e6b61dc"
 EXPECTED_VERITY_BASE_SHA = "2b60d04b1138d7a82dd7806b1597fc9c554e5621"
 EXPECTED_EVMYUL_BASE_SHA = "89cfc376f49f2b460c158cc8386d775ff93b4ca2"
 EXPECTED_DEPLOYED_BYTES = 11582
@@ -107,16 +109,19 @@ def check_submodules(allow_dirty_vendors: bool = False) -> None:
     verity_repo = ROOT / "vendor" / "verity"
     evmyul_repo = ROOT / "vendor" / "evmyul"
 
-    for repo in (ls_repo, verity_repo, evmyul_repo):
+    for repo, reviewed in (
+        (ls_repo, EXPECTED_LEAN_SPHINCS_SHA),
+        (verity_repo, EXPECTED_VERITY_SHA),
+        (evmyul_repo, EXPECTED_EVMYUL_SHA),
+    ):
         path = repo.relative_to(ROOT)
         expected = git(ROOT, "rev-parse", f"HEAD:{path}")
+        if expected != reviewed:
+            raise AssertionError(f"{path} committed gitlink {expected} != reviewed pin {reviewed}")
         actual = git(repo, "rev-parse", "HEAD")
         if actual != expected:
             raise AssertionError(f"{path} HEAD {actual} != committed gitlink {expected}")
 
-    ls_head = git(ls_repo, "rev-parse", "HEAD")
-    if ls_head != EXPECTED_LEAN_SPHINCS_SHA:
-        raise AssertionError(f"vendor/lean-sphincs HEAD {ls_head} != {EXPECTED_LEAN_SPHINCS_SHA}")
     ls_dirty = git(ls_repo, "status", "--porcelain")
     if ls_dirty:
         raise AssertionError(f"vendor/lean-sphincs must be unmodified:\n{ls_dirty}")
