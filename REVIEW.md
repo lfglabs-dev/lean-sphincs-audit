@@ -13,7 +13,12 @@ kernel check. In particular, the baseline votes do not approve later pins.
 | [EVMYulLean #20](https://github.com/lfglabs-dev/EVMYulLean/pull/20) pre-merge | `56e7520` | Yes | Yes | [Push](https://github.com/lfglabs-dev/EVMYulLean/actions/runs/48973215928), [PR](https://github.com/lfglabs-dev/EVMYulLean/actions/runs/48973220042) and [merged main](https://github.com/lfglabs-dev/EVMYulLean/actions/runs/48974374405) passed. Squash `1f547b6` has the reviewed tree. |
 | Verity importer audit / architecture | `ad1c7009` (tree) | Yes / No | No / Yes | Typed calls could read stale calldata and helper-free roots omitted the memory premise. Block proofs admitted zero steps, composition duplicated the first run, and syntax coverage did not check helper resolution. |
 | Verity source recheck | `056c431d` (tree) | Yes / Yes | Yes / Yes | Typed calls use transaction calldata, roots record fresh memory, and coverage checks helper resolution. Strict fuel progress, direct composition and a concrete `JUMPDEST` witness passed the standard axiom check. Not pre-merge approval. |
+| Verity integration preview | `2076d01d` (tree) | Yes | Yes | Both rechecked source and architecture, including the corrected depth mutation (five mismatches, seven controls). Not pre-merge approval. |
+| Bridge audit recheck | `19384bb` | Yes | Yes | [CI](https://github.com/lfglabs-dev/lean-sphincs-audit/actions/runs/48991451420) passed, including regeneration, axiom checks and 26 Foundry tests. Not approval of future pins. |
 
 Outstanding: Verity execution checks and merge, bridge repin and theorem review,
-compiler migration, and final release approval. The [baseline](BASELINE.md)
+then a separate upstream reference update and final release approval. Keep the
+exact compiler and settings of each reviewed reference. Change the compiler only
+if the reference does. Review the entire Foundry file before updating its digest,
+including any new settings not yet mapped to standard JSON. The [baseline](BASELINE.md)
 records the original artifacts, not the status of these later gates.

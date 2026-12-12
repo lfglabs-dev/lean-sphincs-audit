@@ -44,6 +44,7 @@ EXPECTED_EVMYUL_BASE_SHA = "89cfc376f49f2b460c158cc8386d775ff93b4ca2"
 EXPECTED_DEPLOYED_BYTES = 11582
 EXPECTED_JUMPDESTS = 83
 EXPECTED_SOL_SHA256 = "14f995ed9b5671a00c65781442a3e3b9907699c2b613ade9083929585a9beff0"
+EXPECTED_FOUNDRY_SHA256 = "2e23148ddcc206f3af0ec3bbce7fe739781e310b6a640b450af8945e4a3ec83f"
 EXPECTED_RUNTIME_SHA256 = "1060d844227330785088b971b28d86e57f47ec8e7cd468d6ed580005e8761394"
 
 SOLC_LONG_VERSION = "0.8.33+commit.64118f21"
@@ -69,7 +70,10 @@ def sha256_bytes(data: bytes) -> str:
 
 def upstream_settings() -> dict:
     config = ROOT / 'vendor/lean-sphincs/evm/foundry.toml'
-    profile = tomllib.loads(config.read_text())['profile']['default']
+    contents = config.read_bytes()
+    if sha256_bytes(contents) != EXPECTED_FOUNDRY_SHA256:
+        raise ValueError('Review the entire upstream Foundry configuration before repinning')
+    profile = tomllib.loads(contents.decode())['profile']['default']
     if profile['solc'] != SOLC_LONG_VERSION.split('+')[0]:
         raise ValueError('Upstream solc pin differs from the reviewed compiler')
     settings = {
