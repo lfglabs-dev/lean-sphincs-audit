@@ -55,15 +55,15 @@ mutual
   /-- Pure Lean Yul statement pretty-printer tracking declared identifiers to distinguish `let x := e` from `x := e`. -/
   partial def printYulStmt (declared : List Identifier) (indent : Nat) : Stmt → String × List Identifier
     | .Block stmts =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let (bodyStr, _) := printYulStmtList declared (indent + 4) stmts
         (s!"{pad}\{\n{bodyStr}{pad}}\n", declared)
     | .Let vars none =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let vs := ", ".intercalate vars
         (s!"{pad}let {vs}\n", declared ++ vars)
     | .Let vars (some e) =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let vs := ", ".intercalate vars
         let es := printYulExpr e
         if vars.all (fun v => declared.contains v) then
@@ -71,28 +71,28 @@ mutual
         else
           (s!"{pad}let {vs} := {es}\n", declared ++ vars)
     | .ExprStmtCall e =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         (s!"{pad}{printYulExpr e}\n", declared)
     | .If cond body =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let (bodyStr, _) := printYulStmtList declared (indent + 4) body
         (s!"{pad}if {printYulExpr cond}\n{pad}\{\n{bodyStr}{pad}}\n", declared)
     | .Leave =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         (s!"{pad}leave\n", declared)
     | .Break =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         (s!"{pad}break\n", declared)
     | .Continue =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         (s!"{pad}continue\n", declared)
     | .For cond post body =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let (postStr, _) := printYulStmtList declared (indent + 4) post
         let (bodyStr, _) := printYulStmtList declared (indent + 4) body
         (s!"{pad}for \{ } {printYulExpr cond} \{\n{postStr}{pad}} \{\n{bodyStr}{pad}}\n", declared)
     | .Switch cond _ defaultBody =>
-        let pad := String.mk (List.replicate indent ' ')
+        let pad := String.ofList (List.replicate indent ' ')
         let (defStr, _) := printYulStmtList declared (indent + 4) defaultBody
         (s!"{pad}switch {printYulExpr cond} default \{\n{defStr}{pad}}\n", declared)
 

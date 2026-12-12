@@ -1556,14 +1556,14 @@ private theorem mem_write_p8_both (mem : ByteArray) (w0 : UInt256) :
   constructor
   · have hpre : m9.readWithPadding 0 8 = m8.readWithPadding 0 8 :=
       readWithPadding_eq_of_getD m9 m8 0 8 (by decide) (fun i hi => by
-        rw [byteArray_getD_write_word w0 m8 0x60 (0 + i) (by decide), if_neg (by omega)])
+        rw [byteArray_getD_write_word w0 m8 0x60 (0 + i) (by decide), ite_eq_right (by omega)])
     rw [hpre, readWithPadding_toList m8 0 8 (by decide), htop8]
     apply List.ext_getElem (by simp [hsz])
     intro i hi1 hi2
     simp only [List.length_map, List.length_range] at hi1
     simp only [List.getElem_map, List.getElem_range, Nat.zero_add, List.getElem_take]
     rw [byteArray_getD_write_word w0 mem 0 i (by decide),
-        if_pos (by omega), Nat.sub_zero]
+        ite_eq_left (by omega), Nat.sub_zero]
     simp [Array.getD, hsz, show i < 32 by omega]
   · rw [readWithPadding_toList m9 0x60 8 (by decide), htop8]
     apply List.ext_getElem (by simp [hsz])
@@ -1571,7 +1571,7 @@ private theorem mem_write_p8_both (mem : ByteArray) (w0 : UInt256) :
     simp only [List.length_map, List.length_range] at hi1
     simp only [List.getElem_map, List.getElem_range, List.getElem_take]
     rw [byteArray_getD_write_word w0 m8 0x60 (0x60 + i) (by decide),
-        if_pos (by omega), show 0x60 + i - 0x60 = i by omega]
+        ite_eq_left (by omega), show 0x60 + i - 0x60 = i by omega]
     simp [Array.getD, hsz, show i < 32 by omega]
 
 private theorem mem_fors_init (mem : ByteArray) (p8 : SpecBytes) (adrsRoots : UInt256)
@@ -1586,7 +1586,7 @@ private theorem mem_fors_init (mem : ByteArray) (p8 : SpecBytes) (adrsRoots : UI
   constructor
   · have hpre : mem'.readWithPadding 0 8 = mem.readWithPadding 0 8 :=
       readWithPadding_eq_of_getD mem' mem 0 8 (by decide) (fun i hi => by
-        rw [byteArray_getD_write_word adrsRoots mem 0x68 (0 + i) (by decide), if_neg (by omega)])
+        rw [byteArray_getD_write_word adrsRoots mem 0x68 (0 + i) (by decide), ite_eq_right (by omega)])
     rw [hpre, hp8]
   · rw [readWithPadding_toList mem' 0x60 40 (by decide)]
     apply List.ext_getElem (by simp [hp8Len, topBytes])
@@ -1595,13 +1595,13 @@ private theorem mem_fors_init (mem : ByteArray) (p8 : SpecBytes) (adrsRoots : UI
     simp only [List.getElem_map, List.getElem_range]
     rw [byteArray_getD_write_word adrsRoots mem 0x68 (0x60 + i) (by decide)]
     by_cases hlt : i < 8
-    · rw [if_neg (by omega), List.getElem_append_left (by omega)]
+    · rw [ite_eq_right (by omega), List.getElem_append_left (by omega)]
       have h60i := congrArg (fun l => l[i]?) hp8Wide
       rw [readWithPadding_toList mem 0x60 8 (by decide), List.getElem?_map,
           List.getElem?_range hlt, Option.map_some,
           List.getElem?_eq_getElem (by omega), Option.some.injEq] at h60i
       exact h60i
-    · rw [if_pos (by omega), List.getElem_append_right (by omega), show 0x60 + i - 0x68 = i - 8 by omega]
+    · rw [ite_eq_left (by omega), List.getElem_append_right (by omega), show 0x60 + i - 0x68 = i - 8 by omega]
       rw [uint256_toByteArray_getD adrsRoots (i - 8) (by omega)]
       simp [topBytes, hp8Len]
 
@@ -1618,7 +1618,7 @@ private theorem mem_fors_store_step (mem : ByteArray) (k : Nat) (hk : k < 16)
   constructor
   · have hpre : mem'.readWithPadding 0 8 = mem.readWithPadding 0 8 :=
       readWithPadding_eq_of_getD mem' mem 0 8 (by decide) (fun i hi => by
-        rw [byteArray_getD_write_word v mem (0x88 + 18 * k) (0 + i) (by omega), if_neg (by omega)])
+        rw [byteArray_getD_write_word v mem (0x88 + 18 * k) (0 + i) (by omega), ite_eq_right (by omega)])
     rw [hpre, hp8]
   · rw [readWithPadding_toList mem' 0x60 (40 + 18 * (k + 1)) (by omega)]
     apply List.ext_getElem (by simp [hprevLen, topBytes]; omega)
@@ -1627,13 +1627,13 @@ private theorem mem_fors_store_step (mem : ByteArray) (k : Nat) (hk : k < 16)
     simp only [List.getElem_map, List.getElem_range]
     rw [byteArray_getD_write_word v mem (0x88 + 18 * k) (0x60 + i) (by omega)]
     by_cases hlt : i < 40 + 18 * k
-    · rw [if_neg (by omega), List.getElem_append_left (by omega)]
+    · rw [ite_eq_right (by omega), List.getElem_append_left (by omega)]
       have hwi := congrArg (fun l => l[i]?) hwide
       rw [readWithPadding_toList mem 0x60 (40 + 18 * k) (by omega), List.getElem?_map,
           List.getElem?_range hlt, Option.map_some,
           List.getElem?_eq_getElem (by omega), Option.some.injEq] at hwi
       exact hwi
-    · rw [if_pos (by omega), List.getElem_append_right (by omega),
+    · rw [ite_eq_left (by omega), List.getElem_append_right (by omega),
           show 0x60 + i - (0x88 + 18 * k) = i - (40 + 18 * k) by omega]
       rw [uint256_toByteArray_getD v (i - (40 + 18 * k)) (by omega)]
       simp [topBytes, hprevLen]
@@ -2009,7 +2009,7 @@ theorem evalSpecVerify_false_of_bad_len (pk msg sig : leanSphincs.Spec.Bytes)
   unfold evalSpecVerify leanSphincs.Spec.verify
   have hcond : pk.length ≠ 2 * leanSphincs.Spec.N ∨ msg.length ≠ leanSphincs.Spec.MSG_LEN ∨
       sig.length ≠ leanSphincs.Spec.SIG := Or.inr (Or.inr hbad)
-  rw [if_pos hcond]; rfl
+  rw [ite_eq_left hcond]; rfl
 
 theorem topBytes_ofNat_18 (w : Nat) :
     topBytes (⟨w⟩ : UInt256).toNat 18 = topBytes w 18 := by

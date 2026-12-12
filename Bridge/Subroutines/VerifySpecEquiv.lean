@@ -311,11 +311,11 @@ theorem adrs_word_eq
     by_cases h18 : i < 18
     · rw [List.getElem_append_left (by simp [topBytes]; omega)]
       simp only [topBytes, List.getElem_map, List.getElem_range]
-      rw [if_neg (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
-          if_neg (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
-          if_neg (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
-          if_neg (by omega : ¬ k - 8 - 4 - 1 < 8), byte_of_packed _ _ 1 (k - 8 - 4 - 1 - 8) hloL,
-          if_neg (by omega : ¬ k - 8 - 4 - 1 - 8 < 1)]
+      rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
+          ite_eq_right (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
+          ite_eq_right (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
+          ite_eq_right (by omega : ¬ k - 8 - 4 - 1 < 8), byte_of_packed _ _ 1 (k - 8 - 4 - 1 - 8) hloL,
+          ite_eq_right (by omega : ¬ k - 8 - 4 - 1 - 8 < 1)]
       congr 1
       have hidx : k - 8 - 4 - 1 - 8 - 1 = 17 - i := by omega
       rw [hidx]
@@ -333,51 +333,51 @@ theorem adrs_word_eq
       by_cases h19 : i < 19
       · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
         rw [be_getElem 1 layer (i - 18) (by omega)]
-        rw [if_neg (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
-            if_neg (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
-            if_neg (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
-            if_neg (by omega : ¬ k - 8 - 4 - 1 < 8), byte_of_packed _ _ 1 (k - 8 - 4 - 1 - 8) hloL,
-            if_pos (by omega : k - 8 - 4 - 1 - 8 < 1)]
+        rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
+            ite_eq_right (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
+            ite_eq_right (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
+            ite_eq_right (by omega : ¬ k - 8 - 4 - 1 < 8), byte_of_packed _ _ 1 (k - 8 - 4 - 1 - 8) hloL,
+            ite_eq_left (by omega : k - 8 - 4 - 1 - 8 < 1)]
         congr 1; congr 1; congr 1; congr 1; omega
       · rw [List.getElem_append_right (by simp [hbeLen]; omega)]
         simp only [hbeLen]
         by_cases h27 : i < 27
         · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
           rw [be_getElem 8 tree (i - 18 - 1) (by omega)]
-          rw [if_neg (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
-              if_neg (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
-              if_neg (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
-              if_pos (by omega : k - 8 - 4 - 1 < 8)]
+          rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
+              ite_eq_right (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
+              ite_eq_right (by omega : ¬ k - 8 - 4 < 1), byte_of_packed _ _ 8 (k - 8 - 4 - 1) hloT,
+              ite_eq_left (by omega : k - 8 - 4 - 1 < 8)]
           congr 1; congr 1; congr 1; congr 1; omega
         · rw [List.getElem_append_right (by simp [hbeLen]; omega)]
           simp only [hbeLen]
           by_cases h28 : i < 28
           · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
             rw [be_getElem 1 typ (i - 18 - 1 - 8) (by omega)]
-            rw [if_neg (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
-                if_neg (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
-                if_pos (by omega : k - 8 - 4 < 1)]
+            rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
+                ite_eq_right (by omega : ¬ k - 8 < 4), byte_of_packed _ _ 1 (k - 8 - 4) hloTy,
+                ite_eq_left (by omega : k - 8 - 4 < 1)]
             congr 1; congr 1; congr 1; congr 1; omega
           · rw [List.getElem_append_right (by simp [hbeLen]; omega)]
             simp only [hbeLen]
             by_cases h32 : i < 32
             · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
               rw [be_getElem 4 keypair (i - 18 - 1 - 8 - 1) (by omega)]
-              rw [if_neg (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
-                  if_pos (by omega : k - 8 < 4)]
+              rw [ite_eq_right (by omega : ¬ k < 8), byte_of_packed _ _ 4 (k - 8) hloK,
+                  ite_eq_left (by omega : k - 8 < 4)]
               congr 1; congr 1; congr 1; congr 1; omega
             · rw [List.getElem_append_right (by simp [hbeLen]; omega)]
               simp only [hbeLen]
-              rw [if_pos (by omega : k < 8), byte_of_packed _ _ 4 k hlo32]
+              rw [ite_eq_left (by omega : k < 8), byte_of_packed _ _ 4 k hlo32]
               by_cases h36 : i < 36
               · rw [List.getElem_append_left (by simp [hbeLen]; omega)]
                 rw [be_getElem 4 word2 (i - 18 - 1 - 8 - 1 - 4) (by omega)]
-                rw [if_neg (by omega : ¬ k < 4)]
+                rw [ite_eq_right (by omega : ¬ k < 4)]
                 congr 1; congr 1; congr 1; congr 1; omega
               · rw [List.getElem_append_right (by simp [hbeLen]; omega)]
                 simp only [hbeLen]
                 rw [be_getElem 4 word3 (i - 18 - 1 - 8 - 1 - 4 - 4) (by omega)]
-                rw [if_pos (by omega : k < 4)]
+                rw [ite_eq_left (by omega : k < 4)]
                 congr 1; congr 1; congr 1; congr 1; omega
 
 /-! ### Part 3: `Model.chain` ↔ `Spec.chain` and `Model.wots` ↔ `Spec.wotsPkFromSig` -/
@@ -519,8 +519,8 @@ theorem evalWotsPkFromSig_eq (P : Bytes) (layer tree leaf : Nat) (M sig : Bytes)
   dsimp only
   set x := evalDigits P layer tree leaf M (sig.take 4)
   by_cases hsum : x.sum ≠ T
-  · rw [if_pos hsum, if_pos hsum]; rfl
-  · rw [if_neg hsum, if_neg hsum]
+  · rw [ite_eq_left hsum, ite_eq_left hsum]; rfl
+  · rw [ite_eq_right hsum, ite_eq_right hsum]
     rw [simulateQ_bind, id_run_bind, simulateQ_map, id_run_map, mapM_eval]
     rfl
 
@@ -620,14 +620,14 @@ theorem model_wots_eq_evalWots
   by_cases hsum : specNibbleSum36 digits = 340
   · have hne : ¬ ((List.range 36).map (fun i => digits / 2 ^ (256 - 4 * (i + 1)) % 16)).sum ≠ T := by
       rw [hsumEq]; unfold T; omega
-    rw [decide_eq_true hsum, if_pos rfl, if_neg hne]
+    rw [decide_eq_true hsum, ite_eq_left rfl, ite_eq_right hne]
     apply congrArg some
     have hbody := wots_pk_body_eq P layer tree leaf p cdWord sig digits hL hT hK hdigLt hsigLen hchunks
     dsimp only at hbody
     rw [evalTh_eq, hbody, topBytes_keccak_eq_take _ 18 (by decide), ← hadrsPk]
   · have hne : ((List.range 36).map (fun i => digits / 2 ^ (256 - 4 * (i + 1)) % 16)).sum ≠ T := by
       rw [hsumEq]; unfold T; omega
-    rw [if_pos hne, decide_eq_false hsum, if_neg (by decide)]
+    rw [ite_eq_left hne, decide_eq_false hsum, ite_eq_right (by decide)]
 
 /-! ### Part 4: `iterMerkleWord` ↔ `Spec.climb` (FORS, `path5`, `path18`) -/
 
@@ -808,7 +808,7 @@ theorem model_path5_eq_evalClimb
     have hz : z < 5 := hmem (sib, z) (by simp)
     simp only [List.foldl_cons, Nat.sub_zero]
     have hcond : z + 1 < 2 ^ 32 ∧ e / 2 ^ (z + 1) < 2 ^ 32 := ⟨by omega, Nat.lt_of_le_of_lt (Nat.div_le_self _ _) he⟩
-    rw [if_pos hcond]
+    rw [ite_eq_left hcond]
     exact ih (fun r hr => hmem r (by simp [hr])) _
 
 theorem model_path18_eq_evalClimb
@@ -874,7 +874,7 @@ theorem model_path18_eq_evalClimb
     have hz : z < 18 := hmem (sib, z) (by simp)
     simp only [List.foldl_cons, Nat.sub_zero]
     have hcond : z + 1 < 2 ^ 32 ∧ e / 2 ^ (z + 1) < 2 ^ 32 := ⟨by omega, Nat.lt_of_le_of_lt (Nat.div_le_self _ _) he⟩
-    rw [if_pos hcond]
+    rw [ite_eq_left hcond]
     exact ih (fun r hr => hmem r (by simp [hr])) _
 
 private theorem eval_take18_keccak (bs : Bytes) :
@@ -1085,7 +1085,7 @@ theorem evalSpecVerify_eq_of_len (P root m sig : Bytes)
   unfold evalSpecVerify leanSphincs.Spec.verify
   have hcond : ¬ ((P ++ root).length ≠ 2 * N ∨ m.length ≠ MSG_LEN ∨ sig.length ≠ SIG) := by
     simp [N, MSG_LEN, SIG, K, A, V, LAYERS, hP, hR, hm, hsig]
-  rw [if_neg hcond]
+  rw [ite_eq_right hcond]
   have htakeP : (P ++ root).take N = P := by
     rw [show N = P.length by rw [hP]; rfl, List.take_left]
   have hdropR : (P ++ root).drop N = root := by

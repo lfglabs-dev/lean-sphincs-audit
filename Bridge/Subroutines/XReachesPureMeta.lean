@@ -145,8 +145,8 @@ private theorem walkPureList_sound
         have hnextEq : pc + 1 + skip = nextPcAfterOp op pc := by
           dsimp only [skip]; unfold nextPcAfterOp
           by_cases h1 : 0x60 ≤ op ∧ op ≤ 0x7f
-          · simp only [if_pos h1]; omega
-          · simp only [if_neg h1]
+          · simp only [ite_eq_left h1]; omega
+          · simp only [ite_eq_right h1]
         have hrestEq : rest.drop skip = lit.data.toList.drop ((pc + 1 + skip) - base) := by
           have h1 : rest = lit.data.toList.drop (pc - base + 1) := by
             have := List.drop_eq_getElem_cons hlt
@@ -285,7 +285,7 @@ private theorem walkNoJd2_sound (pre s1 s2 : ByteArray) (base pc fuel : Nat)
           · next hne5b =>
             have hget : (pre ++ s1 ++ s2).get? pc = some op := by
               by_cases h1 : pc < base + s1.size
-              · rw [if_pos h1] at hop
+              · rw [ite_eq_left h1] at hop
                 have hidx : pc - base < s1.size := by omega
                 have hlt1 : pc < (pre ++ s1).size := by rw [ByteArray.size_append, hpre]; omega
                 rw [byteArray_get?_append_left (pre ++ s1) s2 pc hlt1,
@@ -296,7 +296,7 @@ private theorem walkNoJd2_sound (pre s1 s2 : ByteArray) (base pc fuel : Nat)
                 show s1.data[pc - base] = op
                 rw [← hop, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
                     Array.getElem?_eq_getElem hidx, Option.getD_some]
-              · rw [if_neg h1] at hop
+              · rw [ite_eq_right h1] at hop
                 have hidx : pc - (base + s1.size) < s2.size := by omega
                 have hge1 : (pre ++ s1).size ≤ pc := by rw [ByteArray.size_append, hpre]; omega
                 rw [byteArray_get?_append_right (pre ++ s1) s2 pc hge1, ByteArray.size_append, hpre]
@@ -634,8 +634,8 @@ private theorem step_pure_next_pc
           simp [stepPre, Stack.pop2, hs] at hstep
           cases hstep
           by_cases hc : cond = { toBitVec := 0#256 }
-          · left; dsimp only; rw [if_pos hc]; rfl
-          · right; right; exact ⟨rfl, dest, cond, rest, rfl, hc, by dsimp only; rw [if_neg hc]⟩
+          · left; dsimp only; rw [ite_eq_left hc]; rfl
+          · right; right; exact ⟨rfl, dest, cond, rest, rfl, hc, by dsimp only; rw [ite_eq_right hc]⟩
     case JUMPDEST =>
       dsimp only [EvmYul.step] at hstep
       cases hstep; left; rfl
@@ -1140,7 +1140,7 @@ private theorem dup_lower_aw {n g : Nat} {preHi midHi preLo : EVM.State}
   unfold EvmYul.dup at hStepHi ⊢
   rw [hPreEq]; dsimp only [stepPre] at hStepHi ⊢
   split at hStepHi
-  · next hc => rw [if_pos hc]; cases hStepHi; rfl
+  · next hc => rw [ite_eq_left hc]; cases hStepHi; rfl
   · cases hStepHi
 
 private theorem swap_lower_aw {n g : Nat} {preHi midHi preLo : EVM.State}
@@ -1151,7 +1151,7 @@ private theorem swap_lower_aw {n g : Nat} {preHi midHi preLo : EVM.State}
   unfold EvmYul.swap at hStepHi ⊢
   rw [hPreEq]; dsimp only [stepPre] at hStepHi ⊢
   split at hStepHi
-  · next hc => rw [if_pos hc]; cases hStepHi; rfl
+  · next hc => rw [ite_eq_left hc]; cases hStepHi; rfl
   · cases hStepHi
 
 private theorem machineState_M_lt_256 (aw s0 s1 : UInt256) :
@@ -1722,17 +1722,17 @@ private theorem xRuns_pure_lower_aw_aux
           | System op => cases op <;> simp [isPureOp, h] at hdec <;> rfl
           | _ => rfl
         change (if sLo.gasAvailable.toNat < memLo then _ else _) = _
-        rw [if_neg (by omega : ¬ sLo.gasAvailable.toNat < memLo)]
+        rw [ite_eq_right (by omega : ¬ sLo.gasAvailable.toNat < memLo)]
         change (if zmidLo.gasAvailable.toNat < C' zmidLo (decodeAt preHi).1 then _ else _) = _
-        rw [if_neg (by rw [hcostEq]; omega : ¬ zmidLo.gasAvailable.toNat < C' zmidLo (decodeAt preHi).1),
-            if_neg h3,
-            if_neg (by rwa [hstEq]),
-            if_neg (by rwa [hstEq]),
-            if_neg (by rwa [hstEq]),
-            if_neg (by rwa [hstEq, hrdEq]),
-            if_neg (by rwa [hstEq]),
-            if_neg (by rwa [henvEq, hstEq]),
-            if_neg (fun h => hnotSstore h.1)]
+        rw [ite_eq_right (by rw [hcostEq]; omega : ¬ zmidLo.gasAvailable.toNat < C' zmidLo (decodeAt preHi).1),
+            ite_eq_right h3,
+            ite_eq_right (by rwa [hstEq]),
+            ite_eq_right (by rwa [hstEq]),
+            ite_eq_right (by rwa [hstEq]),
+            ite_eq_right (by rwa [hstEq, hrdEq]),
+            ite_eq_right (by rwa [hstEq]),
+            ite_eq_right (by rwa [henvEq, hstEq]),
+            ite_eq_right (fun h => hnotSstore h.1)]
         simp only [hnotCreate, Bool.false_eq_true, false_and, ↓reduceIte]
         exact congrArg Except.ok (Prod.ext rfl hcostEq)
       have hStepLo : XStepAt deployedValidJumps (f' + 1) gasCost sLo midLo := by

@@ -130,7 +130,7 @@ private theorem getD_pad (bs : ByteArray) (off n i : Nat) :
         Nat.sub_le_sub_right (Nat.min_le_left _ _) _
       rwa [Nat.add_sub_cancel] at h1)
   by_cases hi : i < n
-  · rw [if_pos hi]
+  · rw [ite_eq_left hi]
     have hlt : i < (src ++ Array.replicate pad 0).size := by rw [htot]; exact hi
     rw [← Array.getElem_eq_getD (fallback := (0 : UInt8)) (h := hlt)]
     by_cases hin : i < src.size
@@ -147,7 +147,7 @@ private theorem getD_pad (bs : ByteArray) (off n i : Nat) :
         omega
       rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hmiss]
       rfl
-  · rw [if_neg hi, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [htot]; exact Nat.le_of_not_gt hi)]
+  · rw [ite_eq_right hi, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [htot]; exact Nat.le_of_not_gt hi)]
     rfl
 
 private theorem readBytes_toList (bs : ByteArray) (off n : Nat) (h : off + n < 2 ^ 64)
@@ -167,7 +167,7 @@ private theorem readBytes_toList (bs : ByteArray) (off n : Nat) (h : off + n < 2
   rw [Array.getElem_toList, List.getElem_map, List.getElem_range,
     Array.getElem_eq_getD (fallback := (0 : UInt8)) (h := hlt), hdata]
   have hpad := getD_pad bs off n i
-  rw [if_pos hi'] at hpad
+  rw [ite_eq_left hi'] at hpad
   exact hpad
 
 theorem readBeNat_eq_uInt256OfByteArray_readBytes (bs : ByteArray) (off : Nat)
