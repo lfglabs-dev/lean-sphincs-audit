@@ -50,10 +50,34 @@ dispatcher actually produces.
 
 `Hyp_fors` / `Hyp_path` / `Hyp_wots` are the internal-call frame the five
 `X_*_contract` leaves actually provide. Entry is `SubroutineEntry` plus the
-exact call stack (`retPc` on top of the handler arguments) and the gas floor.
-The post-state is the return pc, `PreservesWorld`, and the returned word
-(`ReturnsWord`; `ReturnsWots` for `0x19f2`), with a gas delta of at most the
-real ceiling (`forsGas = 1363`, `pathGas = 2313`, `wotsGas = 65604`).
+exact call stack (handler arguments on top of `retPc`), the valid-pointer /
+`activeWords` bounds, and the gas floor. The post-state is the return pc,
+`PreservesWorld`, and the returned word (`ReturnsWord`; `ReturnsWots` for
+`0x19f2`), with a gas delta of at most the real ceiling (`forsGas = 1363`,
+`pathGas = 2313`, `wotsGas = 40116`).
+
+## Concrete gas counterexample (C): `84,000` vs `102,500` on invalid signatures
+
+`fun_wots` (`0x19f2..0x228d`) executes all 36 `fun_chain` calls (`0x0376`)
+*before* checking whether the WOTS checksum `sum == 340` (`ok = 1`).
+
+* **Valid signatures (`expectedVerdict d = true`, so `ok0 = ok1 = ok2 = 1`)**:
+  On every layer `∑_{i=0}^{35} (15 - d_i) = 200`. Since
+  `chainGasExact start ≤ 92 + 65 * (15 - start)` for all `start ≤ 15`
+  (verified across all 16 cases in `XReachesWotsWide.chainGasExact_linear`),
+  each `ok = 1` WOTS call costs at most `36 * 92 + 65 * 200 + 2,208 = 18,520`
+  gas, and total Cancun execution gas is at most
+  `288 + 27,151 + 3 * 18,520 = 82,999 ≤ 84,000 = cancunGasCeilingValid`.
+* **Invalid signatures with `ok0 = 1, ok1 = 1, ok2 = 0`**:
+  Layer 2 still runs all 36 `fun_chain` calls (up to `36 * 1,053 + 2,208 = 40,116`
+  gas). Flipping Layer 2's 4-byte nonce so that `∑ (15 - d_i) ≥ 300` causes
+  `EvmYul.EVM.X` to exceed `84,000` gas and hit `OutOfGas` when
+  `s0.gasAvailable = 84,000`. The universal worst-case over ALL inputs (valid
+  and invalid) is `288 + (27,151 - 2,313) + 2 * 18,520 + 40,116 = 102,282 ≤ 102,500 = cancunGasCeiling`.
+
+Therefore `cancunGasCeiling := 102500` is the universal worst-case ceiling
+over all inputs, while `cancunGasCeilingValid := 84000` preserves the exact
+`84,000` ceiling for all valid signatures (`expectedVerdict d = true`).
 -/
 
 namespace Bridge.Statement
@@ -121,7 +145,11 @@ def expectedVerdict (d : DecodedVerifyCall) : Bool :=
 def abiEncodeBool (b : Bool) : ByteArray :=
   ⟨(List.replicate 31 (0 : UInt8) ++ [if b then 1 else 0]).toArray⟩
 
-def cancunGasCeiling : Nat := 84000
+/-- Universal worst-case Cancun execution gas ceiling over ALL inputs (valid & invalid). -/
+def cancunGasCeiling : Nat := 102500
+
+/-- Exact Cancun execution gas ceiling preserved for ALL valid signatures (`expectedVerdict d = true`). -/
+def cancunGasCeilingValid : Nat := 84000
 
 def dispatcherValidGas : Nat := 288
 
@@ -169,15 +197,16 @@ def IsFunVerifyEntry (sMid : EVM.State) (d : DecodedVerifyCall) : Prop :=
   freeMemWord sMid ∧
   cancunGasCeiling - dispatcherValidGas ≤ sMid.gasAvailable.toNat
 
-/-- Entry of an internal call, aligned to `SubroutineContracts.SubroutineEntry`
-plus the exact call stack and the gas floor the five leaves consume. -/
+/-- Entry of an internal call, aligned to the real EVM calling convention proved
+by the five `X_*_contract` leaves (`args` on top of `retPc`, `aw ≥ minAw`,
+and the gas floor). -/
 def IsInternalEntry (s : EVM.State) (pc : UInt256) (retPc : UInt256) (args : List UInt256)
-    (gasFloor : Nat) : Prop :=
+    (gasFloor : Nat) (minAw : Nat := 3) : Prop :=
   s.executionEnv.code = Bridge.Artifact.deployedBytecode ∧
   s.pc = pc ∧
-  s.stack = retPc :: args ∧
+  s.stack = args ++ [retPc] ∧
   deployedValidJumps.contains retPc = true ∧
-  3 ≤ s.activeWords.toNat ∧
+  minAw ≤ s.activeWords.toNat ∧
   gasFloor ≤ s.gasAvailable.toNat
 
 /-- Return of an internal call, aligned to what `X_*_contract` concludes:
@@ -193,7 +222,7 @@ def IsInternalReturn (s s' : EVM.State) (retPc : UInt256) (top : Nat) (gasCeil :
 
 def forsGas : Nat := 1363
 def pathGas : Nat := 2313
-def wotsGas : Nat := 65604
+def wotsGas : Nat := 40116
 
 def Hyp_dispatcher : Prop :=
   ∀ (s0 : EVM.State),
@@ -221,14 +250,15 @@ def Hyp_dispatcher : Prop :=
 def Hyp_fors : Prop :=
   ∀ (s : EVM.State) (retPc : UInt256) (t base p : UInt256),
     IsInternalEntry s ⟨0x00aa⟩ retPc [t, base, p] forsGas →
+    p.toNat + 0xb4 < 2 ^ 256 →
     ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
       IsInternalReturn s s' retPc word forsGas
 
 def Hyp_path : Prop :=
   ∀ (s : EVM.State) (retPc : UInt256) (h0 e p base : UInt256),
-    (IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, p, base] pathGas ∨
-      IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, p, base] pathGas) →
+    ((IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, p, base] pathGas ∧ p.toNat + 0x48 < 2 ^ 256) ∨
+      (IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, p, base] pathGas ∧ p.toNat + 0x132 < 2 ^ 256)) →
     ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
       IsInternalReturn s s' retPc word pathGas
@@ -236,7 +266,9 @@ def Hyp_path : Prop :=
 def Hyp_wots : Prop :=
   ∀ (s : EVM.State) (retPc : UInt256),
     ((∃ d v, IsInternalEntry s ⟨0x0376⟩ retPc [d, v] wotsGas) ∨
-      (∃ M p base, IsInternalEntry s ⟨0x19f2⟩ retPc [M, p, base] wotsGas)) →
+      (∃ M p base, IsInternalEntry s ⟨0x19f2⟩ retPc [M, p, base] wotsGas 25 ∧
+        p.toNat + 0x27a < 2 ^ 256 ∧
+        (s.memory.readWithPadding 0x60 8).data.toList = (s.memory.readWithPadding 0 8).data.toList)) →
     ∃ (fuel0 fuel1 : Nat) (s' : EVM.State) (word : Nat),
       XReaches deployedValidJumps fuel0 s fuel1 s' ∧
       IsInternalReturn s s' retPc word wotsGas
@@ -261,13 +293,17 @@ def Hyp_subroutines : Prop :=
       sEnd.accountMap = sMid.accountMap ∧
       sEnd.substate.logSeries = sMid.substate.logSeries ∧
       sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat ∧
-      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas
+      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas ∧
+      (expectedVerdict d = true →
+        sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid - dispatcherValidGas)
 
 def Hyp_gas : Prop :=
   ∀ (sMid sEnd : EVM.State) (d : DecodedVerifyCall) (fuel : Nat) (out : ByteArray),
     IsFunVerifyEntry sMid d →
     EVM.X fuel deployedValidJumps sMid = .ok (.success sEnd out) →
-    sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas
+    sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas ∧
+    (expectedVerdict d = true →
+      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid - dispatcherValidGas)
 
 /-- The six ABI words are exactly `funVerifyEntryStack`, so every legal entry
 has room for the internal calls (`6 < 1024`, and `EVM.X` rejects
@@ -288,15 +324,18 @@ theorem subroutines_frames_compose
     (hF : Hyp_fors) (hP : Hyp_path) (hW : Hyp_wots) :
     ∀ (s : EVM.State) (retPc : UInt256) (t base p h0 e pth bse : UInt256),
       IsInternalEntry s ⟨0x00aa⟩ retPc [t, base, p] forsGas →
-      (IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, pth, bse] pathGas ∨
-        IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, pth, bse] pathGas) →
+      p.toNat + 0xb4 < 2 ^ 256 →
+      ((IsInternalEntry s ⟨0x228e⟩ retPc [h0, e, pth, bse] pathGas ∧ pth.toNat + 0x48 < 2 ^ 256) ∨
+        (IsInternalEntry s ⟨0x23ec⟩ retPc [h0, e, pth, bse] pathGas ∧ pth.toNat + 0x132 < 2 ^ 256)) →
       ((∃ d v, IsInternalEntry s ⟨0x0376⟩ retPc [d, v] wotsGas) ∨
-        (∃ M pw bw, IsInternalEntry s ⟨0x19f2⟩ retPc [M, pw, bw] wotsGas)) →
+        (∃ M pw bw, IsInternalEntry s ⟨0x19f2⟩ retPc [M, pw, bw] wotsGas 25 ∧
+          pw.toNat + 0x27a < 2 ^ 256 ∧
+          (s.memory.readWithPadding 0x60 8).data.toList = (s.memory.readWithPadding 0 8).data.toList)) →
       ∃ sF sP sW wF wP wW, IsInternalReturn s sF retPc wF forsGas ∧
         IsInternalReturn s sP retPc wP pathGas ∧
         IsInternalReturn s sW retPc wW wotsGas := by
-  intro s retPc t base p h0 e pth bse hFors hPath hWots
-  obtain ⟨_, _, sF, _, _, hRF⟩ := hF s retPc t base p hFors
+  intro s retPc t base p h0 e pth bse hFors hpF hPath hWots
+  obtain ⟨_, _, sF, _, _, hRF⟩ := hF s retPc t base p hFors hpF
   obtain ⟨_, _, sP, _, _, hRP⟩ := hP s retPc h0 e pth bse hPath
   obtain ⟨_, _, sW, _, _, hRW⟩ := hW s retPc hWots
   exact ⟨sF, sP, sW, _, _, _, hRF, hRP, hRW⟩
@@ -324,7 +363,9 @@ theorem leanSphincs_deployed_bytecode_correct
             .ok (.success sEnd (abiEncodeBool (expectedVerdict d))) ∧
           sEnd.accountMap = s0.accountMap ∧
           sEnd.substate.logSeries = s0.substate.logSeries ∧
-          s0.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling
+          s0.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling ∧
+          (expectedVerdict d = true →
+            s0.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid)
     | _, _ =>
         ∃ (fuel : Nat) (g : UInt256),
           EVM.X fuel deployedValidJumps s0 = .ok (.revert g ByteArray.empty) ∧
@@ -344,12 +385,16 @@ theorem leanSphincs_deployed_bytecode_correct
       | some d =>
           simp only [hv, hd] at hdisp ⊢
           obtain ⟨sMid, fuel0, hReach, _, haccMid, hlogMid, hEntry, hgMid⟩ := hdisp
-          obtain ⟨fuelSub, sEnd, hXSub, haccSub, hlogSub, _, hGasBound⟩ :=
+          obtain ⟨fuelSub, sEnd, hXSub, haccSub, hlogSub, _, hGasBound, hGasValid⟩ :=
             h_subroutines h_fors h_path h_wots h_handler sMid d hEntry
           have hGasAny := h_gas sMid sEnd d (fuelSub + 1) (abiEncodeBool (expectedVerdict d)) hEntry hXSub
-          refine ⟨fuelSub + 1 + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid, ?_⟩
+          refine ⟨fuelSub + 1 + fuel0, sEnd, ?_, haccSub.trans haccMid, hlogSub.trans hlogMid, ?_, ?_⟩
           · rw [(hReach fuelSub).X_eq]; exact hXSub
           · unfold cancunGasCeiling dispatcherValidGas at *
+            omega
+          · intro hValid
+            have hV := hGasValid hValid
+            unfold cancunGasCeiling cancunGasCeilingValid dispatcherValidGas at *
             omega
 
 end Bridge.Statement

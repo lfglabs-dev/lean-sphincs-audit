@@ -3,13 +3,19 @@ import Bridge.Frames.ScratchWindow
 import EvmYul.EVM.Proof.Block
 
 /-!
-# Assume-and-prove subroutine contracts (`Bridge.Subroutines.SubroutineContracts`)
+# Shared subroutine models, frame predicates, and gas budgets (`Bridge.Subroutines.SubroutineContracts`)
 
-Frozen `XReaches` leaves for the five internal handlers called by `fun_verify`
-(`0x28db..0x2d08`). Each leaf packages the functional result (`Model.*`), the
-memory frame (`[0x60, 0x31e)`, scratch prefixes, `activeWords`), and the Cancun
-gas bound. Bodies are the only `sorry`s; `N-subroutines`, `N-gas`, and
-`N-compose` may assume them immediately.
+Shared definitions (`Model.*`, `PreservesWideBuf`, `PreservesScratchPrefix`,
+`PreservesPkRoot`, `PreservesActiveWords`, `PreservesWorld`, `GasSpent`,
+`Steps`, `CallStack`, `ReturnsWord`, `ReturnsWots`, `SubroutineEntry`,
+and budget constants) used by the five proved `XReaches` subroutine leaves:
+- `Bridge.Subroutines.XReachesFors.X_fors_contract_general` / `X_fors_contract`
+- `Bridge.Subroutines.XReachesPath5.X_path5_contract`
+- `Bridge.Subroutines.XReachesPath18.X_path18_contract`
+- `Bridge.Subroutines.XReachesChain.X_chain_contract`
+- `Bridge.Subroutines.XReachesWotsWide.X_wots_contract_wide`
+
+Zero `sorry`, zero `axiom`.
 -/
 
 namespace Bridge.Subroutines.SubroutineContracts
@@ -151,122 +157,5 @@ def wotsSteps : Nat := 36 * chainSteps 15 + 420
 
 /-- `0x19f2 → retPc` Cancun gas at `aw ≥ 3` (chains dominate; checksums included). -/
 def wotsGas : Nat := 36 * chainGas 15 + 2100
-
-/-! ### The five leaves (`sorry` bodies only) -/
-
-/-- `X_fors_contract`: `0x00aa → retPc`, 284 steps, 1,363 gas at `aw ≥ 3`.
-Preserves `[0x60, 0x31e)`, `[0x00, 0x08)`, `[0x08, 0x28)`, `activeWords`,
-`accountMap`, and `logSeries`, and returns `Model.fors`. -/
-theorem X_fors_contract
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (t base p : UInt256) (sel : Nat) (cd : List Nat) (p8 : SpecBytes) (d0 i : Nat)
-    (hEntry : SubroutineEntry 0x00aa s retPc)
-    (hStack : CallStack retPc [t, base, p] rest s)
-    (hGas : forsBudget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches Bridge.Statement.deployedValidJumps fuel0 s fuel1 s' ∧
-      s'.pc = retPc ∧
-      Steps fuel0 fuel1 = forsBudget.1 ∧
-      GasSpent s s' = forsBudget.2 ∧
-      PreservesWideBuf s s' ∧
-      PreservesPkRoot s s' ∧
-      PreservesActiveWords s s' ∧
-      PreservesWorld s s' ∧
-      ReturnsWord (Model.fors sel cd p8 base.toNat p.toNat d0 i) rest s' := by
-  sorry
-
-/-- `X_path5_contract`: `0x228e → retPc`, 137 steps, 649 gas at `aw ≥ 3`.
-Preserves the wide buffer, scratch prefixes, and `activeWords`, and returns
-`Model.path5`. -/
-theorem X_path5_contract
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (h0 e p base : UInt256) (p8 : SpecBytes) (src : Nat → PhysByte)
-    (hEntry : SubroutineEntry 0x228e s retPc)
-    (hStack : CallStack retPc [h0, e, p, base] rest s)
-    (hGas : path5Budget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches Bridge.Statement.deployedValidJumps fuel0 s fuel1 s' ∧
-      s'.pc = retPc ∧
-      Steps fuel0 fuel1 = path5Budget.1 ∧
-      GasSpent s s' = path5Budget.2 ∧
-      PreservesWideBuf s s' ∧
-      PreservesPkRoot s s' ∧
-      PreservesActiveWords s s' ∧
-      PreservesWorld s s' ∧
-      ReturnsWord (Model.path5 p8 base.toNat e.toNat h0.toNat p.toNat src) rest s' := by
-  sorry
-
-/-- `X_path18_contract`: `0x23ec → retPc`, 488 steps, 2,313 gas at `aw ≥ 3`.
-Preserves the wide buffer, scratch prefixes, and `activeWords`, and returns
-`Model.path18`. -/
-theorem X_path18_contract
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (h0 e p base : UInt256) (p8 : SpecBytes) (src : Nat → PhysByte)
-    (hEntry : SubroutineEntry 0x23ec s retPc)
-    (hStack : CallStack retPc [h0, e, p, base] rest s)
-    (hGas : path18Budget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches Bridge.Statement.deployedValidJumps fuel0 s fuel1 s' ∧
-      s'.pc = retPc ∧
-      Steps fuel0 fuel1 = path18Budget.1 ∧
-      GasSpent s s' = path18Budget.2 ∧
-      PreservesWideBuf s s' ∧
-      PreservesPkRoot s s' ∧
-      PreservesActiveWords s s' ∧
-      PreservesWorld s s' ∧
-      ReturnsWord (Model.path18 p8 base.toNat e.toNat h0.toNat p.toNat src) rest s' := by
-  sorry
-
-/-- `X_chain_contract`: `0x0376 → retPc` for `steps ≤ 15`, with the exact step
-and gas bounds `chainSteps` / `chainGas`. Preserves `[0x60, 0x31e)`, the
-39-byte chain prefix's wide-buffer complement, and `activeWords`, and returns
-`Model.chain`. -/
-theorem X_chain_contract
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (d v : UInt256) (prefix39 : SpecBytes) (steps : Nat)
-    (hEntry : SubroutineEntry 0x0376 s retPc)
-    (hStack : CallStack retPc [d, v] rest s)
-    (hSteps : steps ≤ 15)
-    (hGas : chainGas steps ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches Bridge.Statement.deployedValidJumps fuel0 s fuel1 s' ∧
-      s'.pc = retPc ∧
-      Steps fuel0 fuel1 = chainSteps steps ∧
-      GasSpent s s' = chainGas steps ∧
-      PreservesWideBuf s s' ∧
-      PreservesScratchPrefix 0x08 s s' ∧
-      PreservesActiveWords s s' ∧
-      PreservesWorld s s' ∧
-      ReturnsWord
-        (Model.chain prefix39 v.toNat (d.toNat / 2 ^ 252) steps) rest s' := by
-  sorry
-
-/-- `X_wots_contract`: `0x19f2 → retPc`, with the exact step and gas bounds
-`wotsSteps` / `wotsGas`. Preserves `[0x60, 0x31e)`, `[0x00, 0x08)`,
-`[0x08, 0x28)`, and `activeWords`, and returns `(ok, wotsRoot)` matching
-`Model.wots`. -/
-theorem X_wots_contract
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (M p base : UInt256) (p8 : SpecBytes) (cdSrc : Nat → PhysByte) (cdWord : Nat → Nat)
-    (hEntry : SubroutineEntry 0x19f2 s retPc)
-    (hStack : CallStack retPc [M, p, base] rest s)
-    (hGas : wotsGas ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches Bridge.Statement.deployedValidJumps fuel0 s fuel1 s' ∧
-      s'.pc = retPc ∧
-      Steps fuel0 fuel1 = wotsSteps ∧
-      GasSpent s s' = wotsGas ∧
-      PreservesWideBuf s s' ∧
-      PreservesPkRoot s s' ∧
-      PreservesActiveWords s s' ∧
-      PreservesWorld s s' ∧
-      ReturnsWots (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).1
-        (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).2 rest s' := by
-  sorry
 
 end Bridge.Subroutines.SubroutineContracts

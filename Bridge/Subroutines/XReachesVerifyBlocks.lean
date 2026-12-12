@@ -1018,67 +1018,6 @@ theorem handler_half (h : Hyp_handler) (d : DecodedVerifyCall) :
         (topBytes d.m0Word 32 ++ topBytes d.m1Word 4) d.sigBytes = true :=
   (h d).2
 
-/-- A `FORS` call returns through `X_fors_contract` and lands on `retPc`. -/
-theorem fors_returns
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (t base p : UInt256) (sel : Nat) (cd : List Nat) (p8 : SpecBytes) (d0 i : Nat)
-    (hEntry : SubroutineEntry 0x00aa s retPc)
-    (hStack : CallStack retPc [t, base, p] rest s)
-    (hGas : forsBudget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches deployedValidJumps fuel0 s fuel1 s' ∧ s'.pc = retPc ∧
-      ReturnsWord (Model.fors sel cd p8 base.toNat p.toNat d0 i) rest s' := by
-  obtain ⟨fuel0, fuel1, s', hR, hpc, _, _, _, _, _, _, hret⟩ :=
-    X_fors_contract s retPc rest t base p sel cd p8 d0 i hEntry hStack hGas hAw
-  exact ⟨fuel0, fuel1, s', hR, hpc, hret⟩
-
-/-- A `path5` call returns through `X_path5_contract`. -/
-theorem path5_returns
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (h0 e p base : UInt256) (p8 : SpecBytes) (src : Nat → PhysByte)
-    (hEntry : SubroutineEntry 0x228e s retPc)
-    (hStack : CallStack retPc [h0, e, p, base] rest s)
-    (hGas : path5Budget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches deployedValidJumps fuel0 s fuel1 s' ∧ s'.pc = retPc ∧
-      ReturnsWord (Model.path5 p8 base.toNat e.toNat h0.toNat p.toNat src) rest s' := by
-  obtain ⟨fuel0, fuel1, s', hR, hpc, _, _, _, _, _, _, hret⟩ :=
-    X_path5_contract s retPc rest h0 e p base p8 src hEntry hStack hGas hAw
-  exact ⟨fuel0, fuel1, s', hR, hpc, hret⟩
-
-/-- A `path18` call returns through `X_path18_contract`. -/
-theorem path18_returns
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (h0 e p base : UInt256) (p8 : SpecBytes) (src : Nat → PhysByte)
-    (hEntry : SubroutineEntry 0x23ec s retPc)
-    (hStack : CallStack retPc [h0, e, p, base] rest s)
-    (hGas : path18Budget.2 ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches deployedValidJumps fuel0 s fuel1 s' ∧ s'.pc = retPc ∧
-      ReturnsWord (Model.path18 p8 base.toNat e.toNat h0.toNat p.toNat src) rest s' := by
-  obtain ⟨fuel0, fuel1, s', hR, hpc, _, _, _, _, _, _, hret⟩ :=
-    X_path18_contract s retPc rest h0 e p base p8 src hEntry hStack hGas hAw
-  exact ⟨fuel0, fuel1, s', hR, hpc, hret⟩
-
-/-- A `WOTS` call returns through `X_wots_contract`. -/
-theorem wots_returns
-    (s : EVM.State) (retPc : UInt256) (rest : List UInt256)
-    (M p base : UInt256) (p8 : SpecBytes) (cdSrc : Nat → PhysByte) (cdWord : Nat → Nat)
-    (hEntry : SubroutineEntry 0x19f2 s retPc)
-    (hStack : CallStack retPc [M, p, base] rest s)
-    (hGas : SubroutineContracts.wotsGas ≤ s.gasAvailable.toNat)
-    (hAw : 3 ≤ s.activeWords.toNat) :
-    ∃ fuel0 fuel1 s',
-      XReaches deployedValidJumps fuel0 s fuel1 s' ∧ s'.pc = retPc ∧
-      ReturnsWots (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).1
-        (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).2 rest s' := by
-  obtain ⟨fuel0, fuel1, s', hR, hpc, _, _, _, _, _, _, hret⟩ :=
-    X_wots_contract s retPc rest M p base p8 cdSrc cdWord hEntry hStack hGas hAw
-  exact ⟨fuel0, fuel1, s', hR, hpc, hret⟩
-
 /-- `Hyp_subroutines` for the early-exit sink: from `0x2d00` the machine runs
 `fvChunk28` and `RETURN`s at `0x2d07`. The caller has already `JUMPI`'d here
 because `sigLen ≠ 5646` or one of `ok0, ok1, ok2` is zero, so the returned word
@@ -1112,7 +1051,6 @@ theorem early_sink_return
 #print axioms site_2d07
 #print axioms runChunk0
 #print axioms runChunk2
-#print axioms fors_returns
 #print axioms early_sink_return
 
 end Bridge.Subroutines.XReachesVerify

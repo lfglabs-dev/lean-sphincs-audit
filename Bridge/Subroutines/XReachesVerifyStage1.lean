@@ -61,9 +61,13 @@ namespace Bridge.Subroutines.XReachesVerifyStage1
     22 `JUMP`s, 4 `JUMPI`s, 16 `fun_fors`, 2 `fun_path5`, 1 `fun_path18`, and `Cₘ 25 - Cₘ 14 = 34`). -/
 def funVerifyFrameGas : Nat := 27151
 
-/-- Total Cancun gas bound for `fun_verify` given a per-chain gas bound `chainGasBound`. -/
-def funVerifyGasBound (chainGasBound : Nat) : Nat :=
-  3 * XReachesWots.wotsGasBound chainGasBound + funVerifyFrameGas
+/-- Universal worst-case Cancun gas bound for `fun_verify` (all inputs, valid & invalid). -/
+def funVerifyGasMax : Nat :=
+  2 * XReachesWotsWide.wotsGasValid + XReachesWotsWide.wotsGasMax + (funVerifyFrameGas - 2313)
+
+/-- Exact Cancun gas bound for `fun_verify` on valid signatures (`ok0 = ok1 = ok2 = 1`). -/
+def funVerifyGasValid : Nat :=
+  3 * XReachesWotsWide.wotsGasValid + funVerifyFrameGas
 
 /-! ### Part 1: Certify All 23 `fun_verify` `JUMPDEST`s + 4 Subroutine Entries -/
 
@@ -351,7 +355,9 @@ theorem finish_early_sink
       sEnd.accountMap = sMid.accountMap ∧
       sEnd.substate.logSeries = sMid.substate.logSeries ∧
       sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat ∧
-      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas := by
+      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas ∧
+      (false = true →
+        sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid - dispatcherValidGas) := by
   set st' : SymState :=
     { stack := ⟨0⟩ :: ⟨32⟩ :: rest,
       mem := (⟨0⟩ : UInt256).toByteArray.write 0 s.memory 0 32,
@@ -383,19 +389,18 @@ theorem finish_early_sink
     rw [this, hgas3]
   have hgasLe : sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat :=
     X_pure_gas_le hMidCode (by rw [show sMid.pc.toNat = 0x28db by rw [hMidPc]; decide]; exact reachable_pure_28db) hXeq
-  refine ⟨f0 - 1, sEnd, hXeq, hacc, hlog, hgasLe, by omega⟩
+  refine ⟨f0 - 1, sEnd, hXeq, hacc, hlog, hgasLe, by omega, fun h => by cases h⟩
 
-/-- Transport `XReachesWotsWide.X_wots_contract_of_chain_wide` from `aw = 25` down to any
+/-- Transport `XReachesWotsWide.X_wots_contract_wide` from `aw = 25` down to any
     `sLo.activeWords.toNat ∈ [14, 25]` using `XReachesPureMeta.XReaches_pure_lower_aw`. -/
 theorem xreaches_wots_at_aw
-    (chainGasBound : Nat) (hChain : XReachesWots.ChainContract chainGasBound)
     (sLo : EVM.State) (retPc : UInt256) (rest : List UInt256)
     (M p base : UInt256) (p8 : SpecBytes) (cdSrc : Nat → PhysByte) (cdWord : Nat → Nat)
     (hEntry : SubroutineEntry 0x19f2 sLo retPc)
     (hStack : sLo.stack = M :: p :: base :: retPc :: rest)
     (hStackLen : rest.length + 22 ≤ 1024)
     (hAwGe : 14 ≤ sLo.activeWords.toNat) (hAwLe : sLo.activeWords.toNat ≤ 25)
-    (hGas : XReachesWots.wotsGasBound chainGasBound + (Cₘ (⟨25⟩ : UInt256) - Cₘ sLo.activeWords) ≤ sLo.gasAvailable.toNat)
+    (hGas : XReachesWotsWide.wotsGasMax + (Cₘ (⟨25⟩ : UInt256) - Cₘ sLo.activeWords) ≤ sLo.gasAvailable.toNat)
     (hp8 : (sLo.memory.readWithPadding 0 8).data.toList = p8)
     (hp8Wide : (sLo.memory.readWithPadding 0x60 8).data.toList = p8)
     (hcdSrc : ∀ i < 4, UInt8.ofNat (cdSrc (p.toNat + i)).val = sLo.executionEnv.calldata.data.getD (p.toNat + i) 0)
@@ -408,7 +413,10 @@ theorem xreaches_wots_at_aw
       sLo.activeWords.toNat ≤ sLo'.activeWords.toNat ∧
       sLo'.activeWords.toNat ≤ 25 ∧
       sLo.gasAvailable.toNat - sLo'.gasAvailable.toNat ≤
-        XReachesWots.wotsGasBound chainGasBound + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords) ∧
+        XReachesWotsWide.wotsGasMax + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords) ∧
+      ((Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).1 = true →
+        sLo.gasAvailable.toNat - sLo'.gasAvailable.toNat ≤
+          XReachesWotsWide.wotsGasValid + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords)) ∧
       PreservesScratchPrefix 0x08 sLo sLo' ∧
       (sLo'.memory.readWithPadding 0x60 8).data.toList = p8 ∧
       PreservesWorld sLo sLo' ∧
@@ -425,8 +433,8 @@ theorem xreaches_wots_at_aw
     change 25 ≤ (⟨25⟩ : UInt256).toNat; decide
   have hEntryHi : SubroutineEntry 0x19f2 sHi retPc :=
     ⟨hEntry.1, hEntry.2.1, hEntry.2.2.1, by omega⟩
-  obtain ⟨sHi', hRHi, hPcHi, hGasSpentHi, hPres08Hi, hPresAwHi, hWorldHi, hRetHi, hPres60Hi⟩ :=
-    XReachesWotsWide.X_wots_contract_of_chain_wide chainGasBound hChain sHi retPc rest M p base p8 cdSrc cdWord
+  obtain ⟨sHi', hRHi, hPcHi, hGasSpentHi, hGasSpentValidHi, hPres08Hi, hPresAwHi, hWorldHi, hRetHi, hPres60Hi⟩ :=
+    XReachesWotsWide.X_wots_contract_wide sHi retPc rest M p base p8 cdSrc cdWord
       hEntryHi hStack hStackLen (by rw [hGasHi]; omega) hAwHi hp8 hp8Wide hcdSrc hcdWord hpBound
   obtain ⟨f0, hRHi0⟩ := hRHi 0
   have hSame0 : SameExceptAwGas sLo sHi := rfl
@@ -445,14 +453,20 @@ theorem xreaches_wots_at_aw
   have hAwLe25 : sLo'.activeWords.toNat ≤ 25 := by
     simpa [show sHi.activeWords.toNat = 25 by change (⟨25⟩ : UInt256).toNat = 25; decide] using hawLe'
   have hGasBound : sLo.gasAvailable.toNat - sLo'.gasAvailable.toNat ≤
-      XReachesWots.wotsGasBound chainGasBound + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords) := by
+      XReachesWotsWide.wotsGasMax + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords) := by
     unfold GasSpent at hGasSpentHi; omega
+  have hGasBoundValid : (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).1 = true →
+      sLo.gasAvailable.toNat - sLo'.gasAvailable.toNat ≤
+        XReachesWotsWide.wotsGasValid + (Cₘ sLo'.activeWords - Cₘ sLo.activeWords) := by
+    intro hOk
+    have hV := hGasSpentValidHi hOk
+    unfold GasSpent at hV; omega
   have hPres08Lo : PreservesScratchPrefix 0x08 sLo sLo' := by rw [hEq']; exact hPres08Hi
   have hPres60Lo : (sLo'.memory.readWithPadding 0x60 8).data.toList = p8 := by rw [hEq']; exact hPres60Hi
   have hWorldLo : PreservesWorld sLo sLo' := by rw [hEq']; exact hWorldHi
   have hRetLo : ReturnsWots (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).1
       (Model.wots p8 M.toNat p.toNat base.toNat cdSrc cdWord).2 rest sLo' := by rw [hEq']; exact hRetHi
-  exact ⟨sLo', hRLoPoly, hPcLo, hawGe', hAwLe25, hGasBound, hPres08Lo, hPres60Lo, hWorldLo, hRetLo⟩
+  exact ⟨sLo', hRLoPoly, hPcLo, hawGe', hAwLe25, hGasBound, hGasBoundValid, hPres08Lo, hPres60Lo, hWorldLo, hRetLo⟩
 
 /-! ### Part 3: `execSymOps` Lemmas for `fvChunk0..27` -/
 

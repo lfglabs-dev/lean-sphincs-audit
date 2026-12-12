@@ -37,7 +37,8 @@ set_option maxRecDepth 200000
 namespace Bridge.Subroutines.XReachesVerify
 
 abbrev funVerifyFrameGas : Nat := XReachesVerifyStage1.funVerifyFrameGas
-abbrev funVerifyGasBound (chainGasBound : Nat) : Nat := XReachesVerifyStage1.funVerifyGasBound chainGasBound
+abbrev funVerifyGasMax : Nat := XReachesVerifyStage1.funVerifyGasMax
+abbrev funVerifyGasValid : Nat := XReachesVerifyStage1.funVerifyGasValid
 
 /-! ### Part 5b: Stage 2 of `fun_verify` (Hypertree Layers 0..2 + 3 Early Exits + Happy Path) -/
 
@@ -47,9 +48,6 @@ private theorem model_wots_snd_lt (p8 : SpecBytes) (M p base : Nat)
   keccak_toNat_lt_256 _
 
 private theorem fun_verify_good_sigLen
-    (chainGasBound : Nat)
-    (hChainGas : funVerifyGasBound chainGasBound ≤ cancunGasCeiling - dispatcherValidGas)
-    (hChain : XReachesWots.ChainContract chainGasBound)
     (sMid : EVM.State) (d : DecodedVerifyCall)
     (hEntry : IsFunVerifyEntry sMid d) (hLen : d.sigBytes.length = 5646) :
     ∃ (fuel : Nat) (sEnd : EVM.State),
@@ -58,10 +56,14 @@ private theorem fun_verify_good_sigLen
       sEnd.accountMap = sMid.accountMap ∧
       sEnd.substate.logSeries = sMid.substate.logSeries ∧
       sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat ∧
-      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas := by
+      sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas ∧
+      (expectedVerdict d = true →
+        sMid.gasAvailable.toNat - sEnd.gasAvailable.toNat ≤ cancunGasCeilingValid - dispatcherValidGas) := by
   have hcode : sMid.executionEnv.code = Bridge.Artifact.deployedBytecode := hEntry.1
   have hpc : sMid.pc = ⟨0x28db⟩ := hEntry.2.2.2.2.1
   have hgas : cancunGasCeiling - dispatcherValidGas ≤ sMid.gasAvailable.toNat := hEntry.2.2.2.2.2.2.2.2.2.2.2
+  have hGasFloor : 102212 ≤ sMid.gasAvailable.toNat := by
+    unfold cancunGasCeiling dispatcherValidGas at hgas; omega
   obtain ⟨sCallW0, d0, forsPkU, tree0Base, base0, p0, pTail, w0, w1, w3,
     hR_CW0, hEnvCW0, hAccCW0, hLogCW0, hPcCW0, hStkCW0, hAwCW0, hGasCW0,
     hp8CW0, hp8WideCW0, hw0, hw1, hw3, hp0Lt, hcdByte,
@@ -76,20 +78,20 @@ private theorem fun_verify_good_sigLen
   have hp0AddN : ∀ (k : UInt256) (n : Nat), k.toNat = n → n ≤ 5646 → (p0 + k).toNat = p0.toNat + n := by
     intro k n hkn hn
     rw [uint256_add_toNat _ _ (by omega), hkn]
-  have hGasFloor : funVerifyGasBound chainGasBound ≤ sMid.gasAvailable.toNat := by omega
-  unfold funVerifyGasBound XReachesVerifyStage1.funVerifyGasBound XReachesVerifyStage1.funVerifyFrameGas at hGasFloor hChainGas
   have hC14_25 := C_mem_14_25
+  have hWotsMaxVal : XReachesWotsWide.wotsGasMax = 40116 := by decide
+  have hWotsValidVal : XReachesWotsWide.wotsGasValid = 18520 := by decide
   -- Layer 0 WOTS call
-  have hWots0 := xreaches_wots_at_aw chainGasBound hChain sCallW0 ⟨0x2ba1⟩
+  have hWots0 := xreaches_wots_at_aw sCallW0 ⟨0x2ba1⟩
     [tree0Base, p0, pTail, w0, d0, w1, w3] forsPkU (p0 + ⟨0xc72⟩) base0 p8 cdSrc cdWord
     ⟨by rw [hEnvCW0]; exact hcode, hPcCW0, jd_2ba1, by rw [hAwCW0]; decide⟩ hStkCW0 (by simp)
     (by rw [hAwCW0]; decide) (by rw [hAwCW0]; decide)
-    (by rw [hGasCW0, hAwCW0, C_mem_14_25]; omega)
+    (by rw [hGasCW0, hAwCW0, C_mem_14_25, hWotsMaxVal]; omega)
     hp8CW0 hp8WideCW0
     (fun k hk => by rw [hEnvCW0]; exact hcdSrcEq _)
     (fun k hk => by rw [hEnvCW0, hp0AddN ⟨0xc72⟩ 0xc72 (by decide) (by decide)])
     (by rw [hp0AddN ⟨0xc72⟩ 0xc72 (by decide) (by decide)]; omega)
-  obtain ⟨sW0, hRW0, hPcW0, hAwGeW0, hAwLeW0, hGasSpW0, hScW0, hp8WideW0, hWorldW0_s, hRetW0⟩ := hWots0
+  obtain ⟨sW0, hRW0, hPcW0, hAwGeW0, hAwLeW0, hGasSpW0, hGasSpW0_val, hScW0, hp8WideW0, hWorldW0_s, hRetW0⟩ := hWots0
   have hWorldW0 : PreservesWorld sMid sW0 :=
     ⟨hWorldW0_s.1.trans hEnvCW0, hWorldW0_s.2.1.trans hAccCW0, hWorldW0_s.2.2.trans hLogCW0⟩
   have hR_W0 := reaches_trans_poly hR_CW0 hRW0
@@ -97,11 +99,16 @@ private theorem fun_verify_good_sigLen
   have hCmonoW0 : Cₘ (⟨14⟩ : UInt256) ≤ Cₘ sW0.activeWords := C_mem_mono (by simpa [show (⟨14⟩ : UInt256).toNat = 14 by decide] using hAw14_W0)
   have hCmonoW0_25 : Cₘ sW0.activeWords ≤ Cₘ (⟨25⟩ : UInt256) := C_mem_mono (by simpa [show (⟨25⟩ : UInt256).toNat = 25 by decide] using hAwLeW0)
   have hGas_W0 : sMid.gasAvailable.toNat - sW0.gasAvailable.toNat ≤
-      23081 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
-    rw [hGasCW0, hAwCW0] at hGasSpW0; omega
+      23081 + 40116 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+    rw [hGasCW0, hAwCW0, hWotsMaxVal] at hGasSpW0; omega
   have hp8_W0 : (sW0.memory.readWithPadding 0 8).data.toList = p8 := by rw [hScW0]; exact hp8CW0
   -- Helper to equate Model.wots to evalWotsPkFromSig at each layer
   set wots0Res := Model.wots p8 forsPkU.toNat (p0 + ⟨0xc72⟩).toNat base0.toNat cdSrc cdWord
+  have hGas_W0_val : wots0Res.1 = true → sMid.gasAvailable.toNat - sW0.gasAvailable.toNat ≤
+      23081 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+    intro hOk
+    have hV := hGasSpW0_val hOk
+    rw [hGasCW0, hAwCW0, hWotsValidVal] at hV; omega
   have hWots0Spec : (if wots0Res.1 then some (topBytes wots0Res.2 18) else none) =
       evalWotsPkFromSig (topBytes d.PWord 18) 0 ((d0.toNat / 2 ^ 72) % 2 ^ 23) ((d0.toNat / 2 ^ 64) % 2 ^ 5)
         (topBytes forsPkU.toNat 18) (((d.sigBytes.drop 3186).take 742).take 652) := by
@@ -162,10 +169,16 @@ private theorem fun_verify_good_sigLen
   set sC19 := fvPost sW0 stC19 fvChunk19
   have hR_C19 := reaches_trans_poly hR_W0 hRC19
   have hGas_C19 : sMid.gasAvailable.toNat - sC19.gasAvailable.toNat ≤
-      23088 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+      23088 + 40116 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
     have := uint256_sub_toNat sW0.gasAvailable 7 (by omega)
     change sMid.gasAvailable.toNat - (sW0.gasAvailable - UInt256.ofNat 7).toNat ≤ _; omega
-  clear hGas_W0
+  have hGas_C19_val : wots0Res.1 = true → sMid.gasAvailable.toNat - sC19.gasAvailable.toNat ≤
+      23088 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+    intro hOk
+    have hV := hGas_W0_val hOk
+    have := uint256_sub_toNat sW0.gasAvailable 7 (by omega)
+    change sMid.gasAvailable.toNat - (sW0.gasAvailable - UInt256.ofNat 7).toNat ≤ _; omega
+  clear hGas_W0 hGas_W0_val
   cases hok0 : wots0Res.1 with
   | false =>
     -- Early exit 0: ok0 = false -> isZero ok0U = 1 != 0 -> JUMPI taken to 0x2d00
@@ -177,10 +190,10 @@ private theorem fun_verify_good_sigLen
         ((congrArg ExecutionEnv.code hWorldW0.1).trans hcode)
         (by change UInt256.ofNat 11174 = ⟨0x2ba6⟩; decide) rfl hiz jd_2d00 (by simp) (by omega)⟩
     have hGas_s0 : sMid.gasAvailable.toNat - sSink0.gasAvailable.toNat ≤
-        23098 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23098 + 40116 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat sC19.gasAvailable 10 (by omega)
       change sMid.gasAvailable.toNat - (sC19.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-    clear hGas_C19
+    clear hGas_C19 hGas_C19_val
     have hExpFalse : expectedVerdict d = false := by
       unfold expectedVerdict
       rw [hSpecUnfold]; dsimp only
@@ -202,7 +215,7 @@ private theorem fun_verify_good_sigLen
       hcode hpc (reaches_trans_poly hR_C19 hRJ_s0) ((congrArg ExecutionEnv.code hWorldW0.1).trans hcode) rfl rfl
       (by simp) (by change 1 ≤ (UInt256.ofNat sW0.activeWords.toNat).toNat; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
       (by change (UInt256.ofNat sW0.activeWords.toNat).toNat < 2 ^ 256; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
-      (by omega) (by have := C_mem_14_25; omega) hWorldW0.2.1 hWorldW0.2.2
+      (by omega) (by unfold cancunGasCeiling dispatcherValidGas; have := C_mem_14_25; omega) hWorldW0.2.1 hWorldW0.2.2
   | true =>
     -- Layer 0 ok0 = true: site_2ba6_fall + fvChunk20 + site_2bcc + X_path5_contract
     have hiz0 : UInt256.isZero ok0U = ⟨0⟩ := by dsimp only [ok0U]; rw [hok0]; decide
@@ -212,10 +225,11 @@ private theorem fun_verify_good_sigLen
         (by change UInt256.ofNat 11174 = ⟨0x2ba6⟩; decide) (by change [⟨0x2d00⟩, UInt256.isZero ok0U, _ , _, _, _, _, _, _, _] = _; rw [hiz0])
         (by simp) (by omega)⟩
     have hGas_19f : sMid.gasAvailable.toNat - s19f.gasAvailable.toNat ≤
-        23098 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23098 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+      have hV := hGas_C19_val hok0
       have := uint256_sub_toNat sC19.gasAvailable 10 (by omega)
       change sMid.gasAvailable.toNat - (sC19.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-    clear hGas_C19
+    clear hGas_C19 hGas_C19_val
     -- fvChunk20 (gas 48)
     set pathBase0 := UInt256.lor tree0Base ⟨0x2000000000000000000000000⟩
     set leaf0U := UInt256.land (UInt256.shiftRight d0 ⟨0x40⟩) ⟨0x1f⟩
@@ -235,7 +249,7 @@ private theorem fun_verify_good_sigLen
         (by dsimp [stC20]; omega) (by dsimp [stC20]; omega) (by dsimp [stC20]; omega)⟩
     set sC20 := fvPost s19f stC20 fvChunk20
     have hGas_C20 : sMid.gasAvailable.toNat - sC20.gasAvailable.toNat ≤
-        23146 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23146 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat s19f.gasAvailable 48 (by omega)
       change sMid.gasAvailable.toNat - (s19f.gasAvailable - UInt256.ofNat 48).toNat ≤ _; omega
     clear hGas_19f
@@ -245,7 +259,7 @@ private theorem fun_verify_good_sigLen
       ⟨f + 1 + 1, site_2bcc deployedValidJumps f sC20 _ ((congrArg ExecutionEnv.code hWorldW0.1).trans hcode)
         (by change UInt256.ofNat 11212 = ⟨0x2bcc⟩; decide) rfl jd_228e (by simp) (by omega)⟩
     have hGas_CP0 : sMid.gasAvailable.toNat - sCallP0.gasAvailable.toNat ≤
-        23154 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23154 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat sC20.gasAvailable 8 (by omega)
       change sMid.gasAvailable.toNat - (sC20.gasAvailable - UInt256.ofNat 8).toNat ≤ _; omega
     clear hGas_C20
@@ -262,7 +276,7 @@ private theorem fun_verify_good_sigLen
       (by change IsReachablePurePc (⟨0x228e⟩ : UInt256).toNat; simpa [show (⟨0x228e⟩ : UInt256).toNat = 0x228e by decide] using reachable_pure_228e) hRP0_raw
     have hR_P0 := reaches_trans_poly (reaches_trans_poly (reaches_trans_poly (reaches_trans_poly hR_C19 hR19f) hRC20) hRJP0) hRP0
     have hGas_P0 : sMid.gasAvailable.toNat - sP0.gasAvailable.toNat ≤
-        23803 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23803 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       unfold GasSpent path5Budget at hGasP0_sp; omega
     clear hGas_CP0 hGasP0_sp
     have hAw_P0 : sP0.activeWords = sW0.activeWords := by
@@ -317,7 +331,7 @@ private theorem fun_verify_good_sigLen
         (by dsimp [stC21]; have := C_mem_14_25; omega) (by dsimp [stC21]; omega) (by dsimp [stC21]; omega)⟩
     set sC21 := fvPost sP0 stC21 fvChunk21
     have hGas_C21 : sMid.gasAvailable.toNat - sC21.gasAvailable.toNat ≤
-        23876 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23876 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat sP0.gasAvailable 73 (by have := C_mem_14_25; omega)
       change sMid.gasAvailable.toNat - (sP0.gasAvailable - UInt256.ofNat 73).toNat ≤ _; omega
     clear hGas_P0
@@ -326,7 +340,7 @@ private theorem fun_verify_good_sigLen
       ⟨f + 1 + 1, site_2c1d deployedValidJumps f sC21 _ ((congrArg ExecutionEnv.code hWorldP0.1).trans hcode)
         (by change UInt256.ofNat 11293 = ⟨0x2c1d⟩; decide) rfl jd_19f2 (by simp) (by have := C_mem_14_25; omega)⟩
     have hGas_CW1 : sMid.gasAvailable.toNat - sCallW1.gasAvailable.toNat ≤
-        23884 + XReachesWots.wotsGasBound chainGasBound + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23884 + 18520 + (Cₘ sW0.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat sC21.gasAvailable 8 (by have := C_mem_14_25; omega)
       change sMid.gasAvailable.toNat - (sC21.gasAvailable - UInt256.ofNat 8).toNat ≤ _; omega
     clear hGas_C21
@@ -334,16 +348,16 @@ private theorem fun_verify_good_sigLen
       apply UInt256.ext; apply BitVec.eq_of_toNat_eq
       change (UInt256.ofNat sW0.activeWords.toNat).toNat = sW0.activeWords.toNat
       exact uint256_ofNat_toNat_lt (by omega)
-    have hWots1 := xreaches_wots_at_aw chainGasBound hChain sCallW1 ⟨0x2c1e⟩
+    have hWots1 := xreaches_wots_at_aw sCallW1 ⟨0x2c1e⟩
       [tree1Base, p0, pTail, w0, d0, w1, w3] r0U (p0 + ⟨0xf58⟩) base1 p8 cdSrc cdWord
       ⟨(congrArg ExecutionEnv.code hWorldP0.1).trans hcode, rfl, jd_2c1e, by rw [hAwCW1]; omega⟩ rfl (by simp)
       (by rw [hAwCW1]; exact hAw14_W0) (by rw [hAwCW1]; exact hAwLeW0)
-      (by rw [hAwCW1]; have := C_mem_14_25; omega)
+      (by rw [hAwCW1, hWotsMaxVal]; have := C_mem_14_25; omega)
       hp8_P0 hp8Wide_P0
       (fun k hk => by rw [show sCallW1.executionEnv = env from hWorldP0.1]; exact hcdSrcEq _)
       (fun k hk => by rw [show sCallW1.executionEnv = env from hWorldP0.1, hp0AddN ⟨0xf58⟩ 0xf58 (by decide) (by decide)])
       (by rw [hp0AddN ⟨0xf58⟩ 0xf58 (by decide) (by decide)]; omega)
-    obtain ⟨sW1, hRW1, hPcW1, hAwGeW1, hAwLeW1, hGasSpW1, hScW1, hp8WideW1, hWorldW1_s, hRetW1⟩ := hWots1
+    obtain ⟨sW1, hRW1, hPcW1, hAwGeW1, hAwLeW1, hGasSpW1, hGasSpW1_val, hScW1, hp8WideW1, hWorldW1_s, hRetW1⟩ := hWots1
     have hWorldW1 : PreservesWorld sMid sW1 :=
       ⟨hWorldW1_s.1.trans hWorldP0.1, hWorldW1_s.2.1.trans hWorldP0.2.1, hWorldW1_s.2.2.trans hWorldP0.2.2⟩
     have hR_W1 := reaches_trans_poly (reaches_trans_poly (reaches_trans_poly hR_P0 hRC21) hRJW1) hRW1
@@ -351,9 +365,15 @@ private theorem fun_verify_good_sigLen
     have hCmonoW1_0 : Cₘ sW0.activeWords ≤ Cₘ sW1.activeWords := C_mem_mono (by rw [← hAwCW1]; exact hAwGeW1)
     have hCmonoW1_25 : Cₘ sW1.activeWords ≤ Cₘ (⟨25⟩ : UInt256) := C_mem_mono (by simpa [show (⟨25⟩ : UInt256).toNat = 25 by decide] using hAwLeW1)
     have hGas_W1 : sMid.gasAvailable.toNat - sW1.gasAvailable.toNat ≤
-        23884 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
-      rw [hAwCW1] at hGasSpW1; omega
-    clear hGas_CW1 hGasSpW1
+        23884 + 18520 + 40116 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+      rw [hAwCW1, hWotsMaxVal] at hGasSpW1; omega
+    have hGas_W1_val : (Model.wots p8 r0U.toNat (p0 + ⟨0xf58⟩).toNat base1.toNat cdSrc cdWord).1 = true →
+        sMid.gasAvailable.toNat - sW1.gasAvailable.toNat ≤
+        23884 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+      intro hOk
+      have hV := hGasSpW1_val hOk
+      rw [hAwCW1, hWotsValidVal] at hV; omega
+    clear hGas_CW1 hGasSpW1 hGasSpW1_val
     have hp8_W1 : (sW1.memory.readWithPadding 0 8).data.toList = p8 := by rw [hScW1]; exact hp8_P0
     -- Exact Nat values of tree1Base, base1
     have htree1Nat : tree1Base.toNat = pTailWord d.PWord ||| ((d0.toNat / 2 ^ 77) % 2 ^ 18) * 2 ^ 104 := by
@@ -432,10 +452,16 @@ private theorem fun_verify_good_sigLen
     set sC22 := fvPost sW1 stC22 fvChunk22
     have hR_C22 := reaches_trans_poly hR_W1 hRC22
     have hGas_C22 : sMid.gasAvailable.toNat - sC22.gasAvailable.toNat ≤
-        23900 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        23900 + 18520 + 40116 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
       have := uint256_sub_toNat sW1.gasAvailable 16 (by have := C_mem_14_25; omega)
       change sMid.gasAvailable.toNat - (sW1.gasAvailable - UInt256.ofNat 16).toNat ≤ _; omega
-    clear hGas_W1
+    have hGas_C22_val : wots1Res.1 = true → sMid.gasAvailable.toNat - sC22.gasAvailable.toNat ≤
+        23900 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+      intro hOk
+      have hV := hGas_W1_val hOk
+      have := uint256_sub_toNat sW1.gasAvailable 16 (by have := C_mem_14_25; omega)
+      change sMid.gasAvailable.toNat - (sW1.gasAvailable - UInt256.ofNat 16).toNat ≤ _; omega
+    clear hGas_W1 hGas_W1_val
     cases hok1 : wots1Res.1 with
     | false =>
       -- Early exit 1
@@ -446,10 +472,10 @@ private theorem fun_verify_good_sigLen
           ((congrArg ExecutionEnv.code hWorldW1.1).trans hcode)
           (by change UInt256.ofNat 11302 = ⟨0x2c26⟩; decide) rfl hiz jd_2d00 (by simp) (by have := C_mem_14_25; omega)⟩
       have hGas_s1 : sMid.gasAvailable.toNat - sSink1.gasAvailable.toNat ≤
-          23910 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          23910 + 18520 + 40116 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat sC22.gasAvailable 10 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sC22.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-      clear hGas_C22
+      clear hGas_C22 hGas_C22_val
       have hExpFalse : expectedVerdict d = false := by
         unfold expectedVerdict
         rw [hSpecUnfold]; dsimp only
@@ -466,7 +492,7 @@ private theorem fun_verify_good_sigLen
         hcode hpc (reaches_trans_poly hR_C22 hRJ_s1) ((congrArg ExecutionEnv.code hWorldW1.1).trans hcode) rfl rfl
         (by simp) (by change 1 ≤ (UInt256.ofNat sW1.activeWords.toNat).toNat; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
         (by change (UInt256.ofNat sW1.activeWords.toNat).toNat < 2 ^ 256; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
-        (by have := C_mem_14_25; omega) (by have := C_mem_14_25; omega) hWorldW1.2.1 hWorldW1.2.2
+        (by have := C_mem_14_25; omega) (by unfold cancunGasCeiling dispatcherValidGas; have := C_mem_14_25; omega) hWorldW1.2.1 hWorldW1.2.2
     | true =>
       -- Layer 1 ok1 = true: site_2c26_fall + fvChunk23 + site_2c59 + X_path5_contract
       have hiz1 : UInt256.isZero ok1U = ⟨0⟩ := by dsimp only [ok1U]; rw [hok1]; decide
@@ -476,10 +502,11 @@ private theorem fun_verify_good_sigLen
           (by change UInt256.ofNat 11302 = ⟨0x2c26⟩; decide) (by change [⟨0x2d00⟩, UInt256.isZero ok1U, _, _, _, _, _, _, _, _] = _; rw [hiz1])
           (by simp) (by have := C_mem_14_25; omega)⟩
       have hGas_22f : sMid.gasAvailable.toNat - s22f.gasAvailable.toNat ≤
-          23910 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          23910 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        have hV := hGas_C22_val hok1
         have := uint256_sub_toNat sC22.gasAvailable 10 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sC22.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-      clear hGas_C22
+      clear hGas_C22 hGas_C22_val
       -- fvChunk23 (gas 54)
       set pathBase1 := UInt256.lor tree1Base ⟨0x1000000000000000002000000000000000000000000⟩
       set leaf1U := UInt256.land (UInt256.shiftRight d0 ⟨0x48⟩) ⟨0x1f⟩
@@ -499,7 +526,7 @@ private theorem fun_verify_good_sigLen
           (by dsimp [stC23]; have := C_mem_14_25; omega) (by dsimp [stC23]; omega) (by dsimp [stC23]; omega)⟩
       set sC23 := fvPost s22f stC23 fvChunk23
       have hGas_C23 : sMid.gasAvailable.toNat - sC23.gasAvailable.toNat ≤
-          23964 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          23964 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat s22f.gasAvailable 54 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (s22f.gasAvailable - UInt256.ofNat 54).toNat ≤ _; omega
       clear hGas_22f
@@ -509,7 +536,7 @@ private theorem fun_verify_good_sigLen
         ⟨f + 1 + 1, site_2c59 deployedValidJumps f sC23 _ ((congrArg ExecutionEnv.code hWorldW1.1).trans hcode)
           (by change UInt256.ofNat 11353 = ⟨0x2c59⟩; decide) rfl jd_228e (by simp) (by have := C_mem_14_25; omega)⟩
       have hGas_CP1 : sMid.gasAvailable.toNat - sCallP1.gasAvailable.toNat ≤
-          23972 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          23972 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat sC23.gasAvailable 8 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sC23.gasAvailable - UInt256.ofNat 8).toNat ≤ _; omega
       clear hGas_C23
@@ -526,7 +553,7 @@ private theorem fun_verify_good_sigLen
         (by change IsReachablePurePc (⟨0x228e⟩ : UInt256).toNat; simpa [show (⟨0x228e⟩ : UInt256).toNat = 0x228e by decide] using reachable_pure_228e) hRP1_raw
       have hR_P1 := reaches_trans_poly (reaches_trans_poly (reaches_trans_poly (reaches_trans_poly hR_C22 hR22f) hRC23) hRJP1) hRP1
       have hGas_P1 : sMid.gasAvailable.toNat - sP1.gasAvailable.toNat ≤
-          24621 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          24621 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         unfold GasSpent path5Budget at hGasP1_sp; omega
       clear hGas_CP1 hGasP1_sp
       have hAw_P1 : sP1.activeWords = sW1.activeWords := by
@@ -581,7 +608,7 @@ private theorem fun_verify_good_sigLen
           (by dsimp [stC24]; have := C_mem_14_25; omega) (by dsimp [stC24]; omega) (by dsimp [stC24]; omega)⟩
       set sC24 := fvPost sP1 stC24 fvChunk24
       have hGas_C24 : sMid.gasAvailable.toNat - sC24.gasAvailable.toNat ≤
-          24667 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          24667 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat sP1.gasAvailable 46 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sP1.gasAvailable - UInt256.ofNat 46).toNat ≤ _; omega
       clear hGas_P1
@@ -590,7 +617,7 @@ private theorem fun_verify_good_sigLen
         ⟨f + 1 + 1, site_2c90 deployedValidJumps f sC24 _ ((congrArg ExecutionEnv.code hWorldP1.1).trans hcode)
           (by change UInt256.ofNat 11408 = ⟨0x2c90⟩; decide) rfl jd_19f2 (by simp) (by have := C_mem_14_25; omega)⟩
       have hGas_CW2 : sMid.gasAvailable.toNat - sCallW2.gasAvailable.toNat ≤
-          24675 + 2 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          24675 + 2 * 18520 + (Cₘ sW1.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat sC24.gasAvailable 8 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sC24.gasAvailable - UInt256.ofNat 8).toNat ≤ _; omega
       clear hGas_C24
@@ -598,16 +625,16 @@ private theorem fun_verify_good_sigLen
         apply UInt256.ext; apply BitVec.eq_of_toNat_eq
         change (UInt256.ofNat sW1.activeWords.toNat).toNat = sW1.activeWords.toNat
         exact uint256_ofNat_toNat_lt (by omega)
-      have hWots2 := xreaches_wots_at_aw chainGasBound hChain sCallW2 ⟨0x2c91⟩
+      have hWots2 := xreaches_wots_at_aw sCallW2 ⟨0x2c91⟩
         [p0, pTail, w0, d0, w1, w3] r1U (p0 + ⟨0x123e⟩) base2 p8 cdSrc cdWord
         ⟨(congrArg ExecutionEnv.code hWorldP1.1).trans hcode, rfl, jd_2c91, by rw [hAwCW2]; omega⟩ rfl (by simp)
         (by rw [hAwCW2]; exact hAw14_W1) (by rw [hAwCW2]; exact hAwLeW1)
-        (by rw [hAwCW2]; have := C_mem_14_25; omega)
+        (by rw [hAwCW2, hWotsMaxVal]; have := C_mem_14_25; omega)
         hp8_P1 hp8Wide_P1
         (fun k hk => by rw [show sCallW2.executionEnv = env from hWorldP1.1]; exact hcdSrcEq _)
         (fun k hk => by rw [show sCallW2.executionEnv = env from hWorldP1.1, hp0AddN ⟨0x123e⟩ 0x123e (by decide) (by decide)])
         (by rw [hp0AddN ⟨0x123e⟩ 0x123e (by decide) (by decide)]; omega)
-      obtain ⟨sW2, hRW2, hPcW2, hAwGeW2, hAwLeW2, hGasSpW2, hScW2, _, hWorldW2_s, hRetW2⟩ := hWots2
+      obtain ⟨sW2, hRW2, hPcW2, hAwGeW2, hAwLeW2, hGasSpW2, hGasSpW2_val, hScW2, _, hWorldW2_s, hRetW2⟩ := hWots2
       have hWorldW2 : PreservesWorld sMid sW2 :=
         ⟨hWorldW2_s.1.trans hWorldP1.1, hWorldW2_s.2.1.trans hWorldP1.2.1, hWorldW2_s.2.2.trans hWorldP1.2.2⟩
       have hR_W2 := reaches_trans_poly (reaches_trans_poly (reaches_trans_poly hR_P1 hRC24) hRJW2) hRW2
@@ -615,9 +642,15 @@ private theorem fun_verify_good_sigLen
       have hCmonoW2_1 : Cₘ sW1.activeWords ≤ Cₘ sW2.activeWords := C_mem_mono (by rw [← hAwCW2]; exact hAwGeW2)
       have hCmonoW2_25 : Cₘ sW2.activeWords ≤ Cₘ (⟨25⟩ : UInt256) := C_mem_mono (by simpa [show (⟨25⟩ : UInt256).toNat = 25 by decide] using hAwLeW2)
       have hGas_W2 : sMid.gasAvailable.toNat - sW2.gasAvailable.toNat ≤
-          24675 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
-        rw [hAwCW2] at hGasSpW2; omega
-      clear hGas_CW2 hGasSpW2
+          24675 + 2 * 18520 + 40116 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        rw [hAwCW2, hWotsMaxVal] at hGasSpW2; omega
+      have hGas_W2_val : (Model.wots p8 r1U.toNat (p0 + ⟨0x123e⟩).toNat base2.toNat cdSrc cdWord).1 = true →
+          sMid.gasAvailable.toNat - sW2.gasAvailable.toNat ≤
+          24675 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        intro hOk
+        have hV := hGasSpW2_val hOk
+        rw [hAwCW2, hWotsValidVal] at hV; omega
+      clear hGas_CW2 hGasSpW2 hGasSpW2_val
       have hp8_W2 : (sW2.memory.readWithPadding 0 8).data.toList = p8 := by rw [hScW2]; exact hp8_P1
       -- Exact Nat value of base2
       have hbase2Nat : base2.toNat =
@@ -675,10 +708,16 @@ private theorem fun_verify_good_sigLen
       set sC25 := fvPost sW2 stC25 fvChunk25
       have hR_C25 := reaches_trans_poly hR_W2 hRC25
       have hGas_C25 : sMid.gasAvailable.toNat - sC25.gasAvailable.toNat ≤
-          24691 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          24691 + 2 * 18520 + 40116 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
         have := uint256_sub_toNat sW2.gasAvailable 16 (by have := C_mem_14_25; omega)
         change sMid.gasAvailable.toNat - (sW2.gasAvailable - UInt256.ofNat 16).toNat ≤ _; omega
-      clear hGas_W2
+      have hGas_C25_val : wots2Res.1 = true → sMid.gasAvailable.toNat - sC25.gasAvailable.toNat ≤
+          24691 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+        intro hOk
+        have hV := hGas_W2_val hOk
+        have := uint256_sub_toNat sW2.gasAvailable 16 (by have := C_mem_14_25; omega)
+        change sMid.gasAvailable.toNat - (sW2.gasAvailable - UInt256.ofNat 16).toNat ≤ _; omega
+      clear hGas_W2 hGas_W2_val
       cases hok2 : wots2Res.1 with
       | false =>
         -- Early exit 2
@@ -689,10 +728,10 @@ private theorem fun_verify_good_sigLen
             ((congrArg ExecutionEnv.code hWorldW2.1).trans hcode)
             (by change UInt256.ofNat 11417 = ⟨0x2c99⟩; decide) rfl hiz jd_2d00 (by simp) (by have := C_mem_14_25; omega)⟩
         have hGas_s2 : sMid.gasAvailable.toNat - sSink2.gasAvailable.toNat ≤
-            24701 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            24701 + 2 * 18520 + 40116 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
           have := uint256_sub_toNat sC25.gasAvailable 10 (by have := C_mem_14_25; omega)
           change sMid.gasAvailable.toNat - (sC25.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-        clear hGas_C25
+        clear hGas_C25 hGas_C25_val
         have hExpFalse : expectedVerdict d = false := by
           unfold expectedVerdict
           rw [hSpecUnfold]; dsimp only
@@ -709,7 +748,7 @@ private theorem fun_verify_good_sigLen
           hcode hpc (reaches_trans_poly hR_C25 hRJ_s2) ((congrArg ExecutionEnv.code hWorldW2.1).trans hcode) rfl rfl
           (by simp) (by change 1 ≤ (UInt256.ofNat sW2.activeWords.toNat).toNat; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
           (by change (UInt256.ofNat sW2.activeWords.toNat).toNat < 2 ^ 256; rw [uint256_ofNat_toNat_lt (by omega)]; omega)
-          (by have := C_mem_14_25; omega) (by have := C_mem_14_25; omega) hWorldW2.2.1 hWorldW2.2.2
+          (by have := C_mem_14_25; omega) (by unfold cancunGasCeiling dispatcherValidGas; have := C_mem_14_25; omega) hWorldW2.2.1 hWorldW2.2.2
       | true =>
         -- Happy path: site_2c99_fall + fvChunk26 + site_2cea + X_path18_contract + fvChunk27 + site_2cff
         have hiz2 : UInt256.isZero ok2U = ⟨0⟩ := by dsimp only [ok2U]; rw [hok2]; decide
@@ -719,10 +758,11 @@ private theorem fun_verify_good_sigLen
             (by change UInt256.ofNat 11417 = ⟨0x2c99⟩; decide) (by change [⟨0x2d00⟩, UInt256.isZero ok2U, _, _, _, _, _, _, _] = _; rw [hiz2])
             (by simp) (by have := C_mem_14_25; omega)⟩
         have hGas_25f : sMid.gasAvailable.toNat - s25f.gasAvailable.toNat ≤
-            24701 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            24701 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+          have hV := hGas_C25_val hok2
           have := uint256_sub_toNat sC25.gasAvailable 10 (by have := C_mem_14_25; omega)
           change sMid.gasAvailable.toNat - (sC25.gasAvailable - UInt256.ofNat 10).toNat ≤ _; omega
-        clear hGas_C25
+        clear hGas_C25 hGas_C25_val
         -- fvChunk26 (gas 48)
         set pathBase2 := UInt256.lor pTail ⟨0x2000000000000000002000000000000000000000000⟩
         set leaf2U := UInt256.land (UInt256.shiftRight d0 ⟨0x4d⟩) ⟨0x3ffff⟩
@@ -743,7 +783,7 @@ private theorem fun_verify_good_sigLen
             (by dsimp [stC26]; have := C_mem_14_25; omega) (by dsimp [stC26]; omega) (by dsimp [stC26]; omega)⟩
         set sC26 := fvPost s25f stC26 fvChunk26
         have hGas_C26 : sMid.gasAvailable.toNat - sC26.gasAvailable.toNat ≤
-            24749 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            24749 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
           have := uint256_sub_toNat s25f.gasAvailable 48 (by have := C_mem_14_25; omega)
           change sMid.gasAvailable.toNat - (s25f.gasAvailable - UInt256.ofNat 48).toNat ≤ _; omega
         clear hGas_25f
@@ -753,7 +793,7 @@ private theorem fun_verify_good_sigLen
           ⟨f + 1 + 1, site_2cea deployedValidJumps f sC26 _ ((congrArg ExecutionEnv.code hWorldW2.1).trans hcode)
             (by change UInt256.ofNat 11498 = ⟨0x2cea⟩; decide) rfl jd_23ec (by simp) (by have := C_mem_14_25; omega)⟩
         have hGas_CP2 : sMid.gasAvailable.toNat - sCallP2.gasAvailable.toNat ≤
-            24757 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            24757 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
           have := uint256_sub_toNat sC26.gasAvailable 8 (by have := C_mem_14_25; omega)
           change sMid.gasAvailable.toNat - (sC26.gasAvailable - UInt256.ofNat 8).toNat ≤ _; omega
         clear hGas_C26
@@ -770,7 +810,7 @@ private theorem fun_verify_good_sigLen
           (by change IsReachablePurePc (⟨0x23ec⟩ : UInt256).toNat; simpa [show (⟨0x23ec⟩ : UInt256).toNat = 0x23ec by decide] using reachable_pure_23ec) hRP2_raw
         have hR_P2 := reaches_trans_poly (reaches_trans_poly (reaches_trans_poly (reaches_trans_poly hR_C25 hR25f) hRC26) hRJP2) hRP2
         have hGas_P2 : sMid.gasAvailable.toNat - sP2.gasAvailable.toNat ≤
-            27070 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            27070 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
           unfold GasSpent path18Budget at hGasP2_sp; omega
         clear hGas_CP2 hGasP2_sp
         have hAw_P2 : sP2.activeWords = sW2.activeWords := by
@@ -822,7 +862,7 @@ private theorem fun_verify_good_sigLen
           (by dsimp [stC27]; have := C_mem_14_25; omega) (by dsimp [stC27]; omega) (by dsimp [stC27]; omega)
         set sC27 := fvPost sP2 stC27 fvChunk27
         have hGas_C27 : sMid.gasAvailable.toNat - sC27.gasAvailable.toNat ≤
-            27117 + 3 * XReachesWots.wotsGasBound chainGasBound + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
+            27117 + 3 * 18520 + (Cₘ sW2.activeWords - Cₘ (⟨14⟩ : UInt256)) := by
           have := uint256_sub_toNat sP2.gasAvailable 47 (by have := C_mem_14_25; omega)
           change sMid.gasAvailable.toNat - (sP2.gasAvailable - UInt256.ofNat 47).toNat ≤ _; omega
         have hXret := site_2cff deployedValidJumps 0 sC27 [] ((congrArg ExecutionEnv.code hWorldP2.1).trans hcode)
@@ -853,23 +893,22 @@ private theorem fun_verify_good_sigLen
         have hGasEnd : sEnd.gasAvailable = sC27.gasAvailable := uint256_sub_zero sC27.gasAvailable
         have hGasLe : sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat :=
           X_pure_gas_le hcode (by rw [show sMid.pc.toNat = 0x28db by rw [hpc]; decide]; exact reachable_pure_28db) hXeq
-        refine ⟨f0 - 1, sEnd, hXeq, hWorldP2.2.1, hWorldP2.2.2, hGasLe, ?_⟩
-        rw [hGasEnd]
-        omega
+        refine ⟨f0 - 1, sEnd, hXeq, hWorldP2.2.1, hWorldP2.2.2, hGasLe, ?_, ?_⟩
+        · rw [hGasEnd]
+          unfold cancunGasCeiling dispatcherValidGas; omega
+        · intro _
+          rw [hGasEnd]
+          unfold cancunGasCeilingValid dispatcherValidGas; omega
 
-/-! ### Part 6: Top-Level Theorems (`hyp_subroutines_of_chain` & `hyp_gas_of_chain`) -/
+/-! ### Part 6: Top-Level Unconditional Theorems (`hyp_subroutines` & `hyp_gas`) -/
 
-/-- Proves `Bridge.Statement.Hyp_subroutines` from `XReachesWots.ChainContract chainGasBound`
-    whenever `funVerifyGasBound chainGasBound ≤ cancunGasCeiling - dispatcherValidGas`
-    (i.e. `3 * (36 * chainGasBound + 2208) + 27151 ≤ 83712`, which holds for `chainGasBound ≤ 462`). -/
-theorem hyp_subroutines_of_chain
-    (chainGasBound : Nat)
-    (hChainGas : funVerifyGasBound chainGasBound ≤ cancunGasCeiling - dispatcherValidGas)
-    (hChain : XReachesWots.ChainContract chainGasBound) :
-    Bridge.Statement.Hyp_subroutines := by
+/-- Unconditionally proves `Bridge.Statement.Hyp_subroutines` (zero `ChainContract` parameter,
+    zero `sorry`, proving both `≤ cancunGasCeiling - dispatcherValidGas` always and
+    `expectedVerdict d = true → ≤ cancunGasCeilingValid - dispatcherValidGas`). -/
+theorem hyp_subroutines : Bridge.Statement.Hyp_subroutines := by
   intro _ _ _ _ sMid d hEntry
   by_cases hlen : d.sigBytes.length = 5646
-  · exact fun_verify_good_sigLen chainGasBound hChainGas hChain sMid d hEntry hlen
+  · exact fun_verify_good_sigLen sMid d hEntry hlen
   · obtain ⟨fuel, sEnd, hX, hGasSp, hAcc, hLog⟩ :=
       XReachesVerifyEarly.X_fun_verify_bad_sigLen sMid d hEntry hlen
     have hExpFalse : expectedVerdict d = false := by
@@ -881,37 +920,36 @@ theorem hyp_subroutines_of_chain
     | succ f =>
       have hGasLe : sEnd.gasAvailable.toNat ≤ sMid.gasAvailable.toNat :=
         X_pure_gas_le hEntry.1 (by rw [show sMid.pc.toNat = 0x28db by rw [hEntry.2.2.2.2.1]; decide]; exact reachable_pure_28db) hX
-      exact ⟨f, sEnd, hX, hAcc, hLog, hGasLe, hGasSp⟩
+      exact ⟨f, sEnd, hX, hAcc, hLog, hGasLe, hGasSp, fun h => by cases h⟩
 
-/-- Straight-line corollary proving `Bridge.Statement.Hyp_gas` from `XReachesWots.ChainContract`,
-    using `XReachesPureMeta.X_pure_fuel_unique` to transport the gas bound across arbitrary fuel. -/
-theorem hyp_gas_of_chain
-    (chainGasBound : Nat)
-    (hChainGas : funVerifyGasBound chainGasBound ≤ cancunGasCeiling - dispatcherValidGas)
-    (hChain : XReachesWots.ChainContract chainGasBound) :
-    Bridge.Statement.Hyp_gas := by
+/-- Unconditionally proves `Bridge.Statement.Hyp_gas` (zero `ChainContract` parameter,
+    zero `sorry`), using `XReachesPureMeta.X_pure_fuel_unique` to transport both gas bounds
+    across arbitrary fuel. -/
+theorem hyp_gas : Bridge.Statement.Hyp_gas := by
   intro sMid sEnd d fuel out hEntry hX
-  -- Discharge the unused Hyp_fors/Hyp_path/Hyp_wots/Hyp_handler arguments?
-  -- Wait: Hyp_subroutines takes (Hyp_fors → Hyp_path → Hyp_wots → Hyp_handler → ...),
-  -- so call fun_verify_good_sigLen / X_fun_verify_bad_sigLen directly!
   have hRun : ∃ fuel' sEnd' out',
       EVM.X fuel' deployedValidJumps sMid = .ok (.success sEnd' out') ∧
-      sMid.gasAvailable.toNat - sEnd'.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas := by
+      sMid.gasAvailable.toNat - sEnd'.gasAvailable.toNat ≤ cancunGasCeiling - dispatcherValidGas ∧
+      (expectedVerdict d = true →
+        sMid.gasAvailable.toNat - sEnd'.gasAvailable.toNat ≤ cancunGasCeilingValid - dispatcherValidGas) := by
     by_cases hlen : d.sigBytes.length = 5646
-    · obtain ⟨f', sE', hX', _, _, _, hG'⟩ :=
-        fun_verify_good_sigLen chainGasBound hChainGas hChain sMid d hEntry hlen
-      exact ⟨f' + 1, sE', abiEncodeBool (expectedVerdict d), hX', hG'⟩
+    · obtain ⟨f', sE', hX', _, _, _, hG', hGv'⟩ :=
+        fun_verify_good_sigLen sMid d hEntry hlen
+      exact ⟨f' + 1, sE', abiEncodeBool (expectedVerdict d), hX', hG', hGv'⟩
     · obtain ⟨f', sE', hX', hG', _, _⟩ :=
         XReachesVerifyEarly.X_fun_verify_bad_sigLen sMid d hEntry hlen
-      exact ⟨f', sE', abiEncodeBool false, hX', hG'⟩
-  obtain ⟨fuel', sEnd', out', hX', hG'⟩ := hRun
+      have hExpFalse : expectedVerdict d = false := by
+        unfold expectedVerdict
+        rw [evalSpecVerify_false_of_bad_len _ _ _ hlen, Bool.and_false]
+      exact ⟨f', sE', abiEncodeBool false, hX', hG', fun h => by rw [hExpFalse] at h; cases h⟩
+  obtain ⟨fuel', sEnd', out', hX', hG', hGv'⟩ := hRun
   have hUniq := X_pure_fuel_unique hEntry.1
     (by rw [show sMid.pc.toNat = 0x28db by rw [hEntry.2.2.2.2.1]; decide]; exact reachable_pure_28db)
     hX hX'
   rw [hUniq.1]
-  exact hG'
+  exact ⟨hG', hGv'⟩
 
 end Bridge.Subroutines.XReachesVerify
 
-#print axioms Bridge.Subroutines.XReachesVerify.hyp_subroutines_of_chain
-#print axioms Bridge.Subroutines.XReachesVerify.hyp_gas_of_chain
+#print axioms Bridge.Subroutines.XReachesVerify.hyp_subroutines
+#print axioms Bridge.Subroutines.XReachesVerify.hyp_gas

@@ -22,6 +22,7 @@ import Bridge.Subroutines.PureExecutionFrame
 import Bridge.Subroutines.AbiDispatcher
 import Bridge.Subroutines.XReachesDispatcher
 import Bridge.Statement
+import Bridge.Theorem
 
 /-!
 # Kernel & Axiom Audit (`Bridge.AxiomsCheck`)
@@ -113,5 +114,9 @@ def assertCleanAxioms (declName : Name) : CoreM Unit := do
   assertCleanAxioms ``Bridge.Subroutines.XReachesDispatcher.xStepAt_DUP1
   assertCleanAxioms ``Bridge.Subroutines.XReachesDispatcher.X_REVERT_zero_zero
   assertCleanAxioms ``Bridge.Subroutines.XReachesDispatcher.X_push0_dup1_revert
+  assertCleanAxioms ``Bridge.Theorem.leanSphincs_deployed_bytecode_correct_unconditional
+  IO.println "[AxiomsCheck] PASS: all checked theorems use only {propext, Classical.choice, Quot.sound}."
+
+#print axioms Bridge.Theorem.leanSphincs_deployed_bytecode_correct_unconditional
 
 end Bridge.AxiomsCheck
