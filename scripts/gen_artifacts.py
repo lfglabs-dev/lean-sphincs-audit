@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate every pinned artifact of `lean-sphincs-verity-bridge` from `vendor/lean-sphincs`.
+"""Regenerate the compiler outputs and runtime prefix, preserving the Lean slice proofs.
 
 Compiles `vendor/lean-sphincs/evm/src/LeanSphincs.sol` with the pinned `solc 0.8.33`
 (`viaIR=true, optimizer.runs=1000000, evmVersion="cancun"`, the settings of `evm/foundry.toml`) and writes:
@@ -9,8 +9,8 @@ Compiles `vendor/lean-sphincs/evm/src/LeanSphincs.sol` with the pinned `solc 0.8
 - `artifacts/LeanSphincs.irOptimizedAst.json` `irOptimizedAst` (input of `scripts/gen_yul_ast.py`)
 - `Bridge/Artifact/Bytecode.lean`             the deployed bytecode as a Lean `ByteArray` literal
 
-Then run `scripts/gen_yul_ast.py` and `scripts/analyze_bytecode_cfg.py`; `scripts/check_pins.py` re-checks
-everything byte-for-byte. Nothing here is trusted: the checks are.
+The RuntimeSlices section is maintained separately and checked by Lean. Run
+`scripts/gen_yul_ast.py` and `scripts/analyze_bytecode_cfg.py` for the derived artifacts.
 """
 
 from __future__ import annotations
@@ -33,7 +33,11 @@ def balanced(names: list[str]) -> str:
     return f"({balanced(names[:mid])} ++ {balanced(names[mid:])})"
 
 
-def bytecode_lean(hex_str: str) -> str:
+def bytecode_lean(hex_str: str, existing: str) -> str:
+    boundary = "\nsection RuntimeSlices\n"
+    if existing.count(boundary) != 1 or not existing.rstrip().endswith("end RuntimeSlices\n\nend Bridge.Artifact"):
+        raise ValueError("Missing or ambiguous RuntimeSlices section; refusing to overwrite proofs")
+    proofs = existing.split(boundary)[1]
     raw = bytes.fromhex(hex_str)
     n = len(raw)
     chunks = [hex_str[i : i + 2 * CHUNK] for i in range(0, len(hex_str), 2 * CHUNK)]
@@ -111,13 +115,11 @@ def bytecode_lean(hex_str: str) -> str:
         f"#guard deployedBytecode.get! 0 == 0x{raw[0]:02x}",
         f"#guard deployedBytecode.get! {n - 1} == 0x{raw[-1]:02x}",
         "",
-        "end Bridge.Artifact",
-        "",
     ]
-    return "\n".join(out)
+    return "\n".join(out) + boundary + proofs
 
 
-def main() -> int:
+def main(output: Path = ROOT) -> int:
     import json
 
     solc = ensure_solc()
@@ -137,12 +139,16 @@ def main() -> int:
     )
     c = out["contracts"]["LeanSphincs.sol"]["LeanSphincs"]
     dep = c["evm"]["deployedBytecode"]["object"]
-    art = ROOT / "artifacts"
+    bytecode = ROOT / "Bridge" / "Artifact" / "Bytecode.lean"
+    source = bytecode_lean(dep, bytecode.read_text())
+    art = output / "artifacts"
     art.mkdir(exist_ok=True)
     (art / "LeanSphincs.deployed.hex").write_text(dep)
     (art / "LeanSphincs.irOptimized.yul").write_text(c["irOptimized"])
     (art / "LeanSphincs.irOptimizedAst.json").write_text(json.dumps(c["irOptimizedAst"], indent=1))
-    (ROOT / "Bridge" / "Artifact" / "Bytecode.lean").write_text(bytecode_lean(dep))
+    target = output / bytecode.relative_to(ROOT)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source)
     print(f"Wrote artifacts ({len(dep) // 2} B deployed bytecode) and Bridge/Artifact/Bytecode.lean")
     return 0
 

@@ -143,13 +143,13 @@ def split_basic_blocks(insns: list[dict]) -> list[dict]:
     return out
 
 
-def main() -> None:
-    hex_str = (ROOT / "artifacts" / "LeanSphincs.deployed.hex").read_text().strip()
+def main(output: Path = ROOT) -> None:
+    hex_str = (output / "artifacts" / "LeanSphincs.deployed.hex").read_text().strip()
     raw = bytes.fromhex(hex_str)
     exec_code = raw[: len(raw) - int.from_bytes(raw[-2:], "big") - 2]  # strip CBOR metadata + its 2-byte length
     insns = disassemble(exec_code)
     blocks = split_basic_blocks(insns)
-    out_json = ROOT / "artifacts" / "LeanSphincs.cfg.json"
+    out_json = output / "artifacts" / "LeanSphincs.cfg.json"
     out_json.write_text(json.dumps({"insn_count": len(insns), "block_count": len(blocks), "blocks": blocks}, indent=2))
     print(f"Disassembled {len(exec_code)} executable bytes -> {len(insns)} instructions, {len(blocks)} basic blocks.")
     for b in blocks[:25]:
